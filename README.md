@@ -11,6 +11,12 @@ Public reporting reviewed: **10 December 2026**. This is a point-in-time defensi
 
 Copy this repository's script, module and `indicators` directory to an administrator-only directory on the server (see [Secure placement](#secure-placement)). Open **64-bit Windows PowerShell 5.1 or PowerShell 7** as administrator, following your organization's script-signing/execution policy.
 
+Lock down the tool directory **before** the first run, otherwise the script refuses to start:
+
+```powershell
+icacls C:\NemesIIS /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'
+```
+
 ```powershell
 # Local live hunt. Creates a new report directory; makes no remediation changes.
 .\Invoke-NemesIISHunt.ps1
@@ -40,7 +46,7 @@ The server may already be compromised, and the script runs elevated. Before impo
 Prepare a local administrator-only directory, then copy the tool into it:
 
 ```powershell
-$tool = 'C:\NemesIIS-Hunt'
+$tool = 'C:\NemesIIS'
 New-Item -ItemType Directory -Path $tool | Out-Null
 icacls $tool /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'
 # Copy Invoke-NemesIISHunt.ps1, NemesIIS.Hunting.psm1 and indicators\iocs.csv into $tool.
@@ -49,6 +55,22 @@ icacls $tool /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(C
 Parent directories matter too. A directory created directly under `C:\` inherits *Authenticated Users: Modify*, so a deeper path such as `C:\IR\NemesIIS` is refused unless `C:\IR` is locked down as well. The same applies to a custom `-OutputDirectory` parent such as `D:\IR`. The current user is trusted, so the script also refuses to run when the tool directory is owned by a different administrator account. In that case, have the owning account run it or reassign ownership to Administrators.
 
 Avoid `C:\Windows\Temp`, `C:\ProgramData`, `C:\Users\Public`, web roots and shared folders. A refusal message lists each offending owner or access rule. Correct the permissions rather than weakening the check; there is deliberately no bypass switch.
+
+#### "Refusing to run: principals other than Administrators ..."
+
+The tool directory still inherits permissions from its parent. On a directory created directly under `C:\`, the typical message is:
+
+```text
+C:\NemesIIS grants write, delete or permission rights to BUILTIN\Users (S-1-5-32-545).
+```
+
+It can appear twice, because `BUILTIN\Users` inherits two separate rules: one to create files and one to create subdirectories. Fix it in an elevated PowerShell session; files already copied into the directory inherit the new permissions:
+
+```powershell
+icacls C:\NemesIIS /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'
+```
+
+`/inheritance:r` removes inherited permissions, and `/grant:r` gives full control only to Administrators (`S-1-5-32-544`) and SYSTEM (`S-1-5-18`). The SIDs are used instead of names so the command also works on non-English Windows. If the message names a **parent** directory, apply the same command to that directory or move the tool directly under the drive root.
 
 ## Repository contents
 
