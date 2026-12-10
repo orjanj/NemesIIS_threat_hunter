@@ -1,0 +1,22 @@
+// Sentinel with Defender DeviceNetworkEvents and a CSV watchlist.
+// Import indicators/iocs.csv as watchlist NemesIIS_IOCs (search key: value).
+// IPv4 and exact host matches only; URL prefixes need separate proxy searches.
+// Keep scanners/correlation entries distinct from reported-malicious entries.
+let Since = datetime(2026-12-08T00:00:00Z);
+let IOCs = _GetWatchlist("NemesIIS_IOCs")
+    | where type in ("ipv4", "domain")
+    | project IocType = tostring(type), IocValue = tolower(tostring(value)),
+        IocRole = tostring(role), Confidence = tostring(confidence),
+        SourceId = tostring(source_id), Context = tostring(context);
+let Events = DeviceNetworkEvents
+    | where Timestamp between (Since .. now())
+    | extend Host = tolower(tostring(parse_url(
+        iff(RemoteUrl startswith "http", RemoteUrl, strcat("https://", RemoteUrl))).Host));
+union
+    (Events | extend IocType = "ipv4", IocValue = RemoteIP),
+    (Events | extend IocType = "domain", IocValue = trim_end(@"\.", Host))
+| lookup kind=inner IOCs on IocType, IocValue
+| project Timestamp, DeviceName, InitiatingProcessFileName,
+    InitiatingProcessCommandLine, RemoteIP, RemotePort, RemoteUrl,
+    IocType, IocValue, IocRole, Confidence, SourceId, Context, ReportId
+| order by Timestamp asc

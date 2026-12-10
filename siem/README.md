@@ -1,0 +1,81 @@
+# SIEM hunting
+
+These queries are defensive **starting points**, not production-certified detection rules. They have not been executed against a live tenant. Validate schema, ingestion, timestamps, case handling, field types and expected benign activity before scheduling alerts.
+
+Default hunting window starts **2026-12-08 00:00:00 UTC**. Widen it according to exposure and retention; do not interpret this as a proven start of all exploitation. Keep HTTP errors in scope.
+
+## Query files and expected schemas
+
+| Query | Platform / prerequisites |
+| --- | --- |
+| [defender-process.kql](./defender-process.kql) | Defender XDR advanced hunting `DeviceProcessEvents`. Direct IIS children plus key-discovery/marker pivots. No Sentinel watchlist dependency. |
+| [sentinel-iis.kql](./sentinel-iis.kql) | Sentinel `W3CIISLog`, with `csUriStem`, `csUriQuery`, `cIP`, `scStatus`, `csUserAgent`. Adjust for custom IIS/WAF tables. |
+| [sentinel-windows-events.kql](./sentinel-windows-events.kql) | Sentinel `WindowsEvent`, `Provider`, `EventID`, dynamic `EventData`. Security 4688/4663 or Sysmon 1 ingested. **Not** the `SecurityEvent` table schema. |
+| [sentinel-network-iocs.kql](./sentinel-network-iocs.kql) | Sentinel `DeviceNetworkEvents` connector and watchlist named `NemesIIS_IOCs`. No external feed download at query time. |
+| [splunk-process.spl](./splunk-process.spl) | Windows XML Security/Sysmon ingestion with extracted fields. Replace `YOUR_WINDOWS_INDEX` and sourcetypes; confirm your add-on's command/parent field names. Search-time timezone affects its absolute earliest value. |
+| [elastic-iis.esql](./elastic-iis.esql) | Elasticsearch **9.2+** (`URL_DECODE`) or compatible Serverless; Elastic IIS access integration, ECS `url.original`, `source.ip`, `host.name`, HTTP fields. |
+
+Queries are deliberately not advertised as equivalent across products. The Elastic query is a narrower ASCII-code/WinSxS pivot and omits the PowerShell/KQL Unicode-delimiter-only branch. No query establishes that a payload executed. Missing fields or truncated paths can hide activity.
+
+The Elastic query returns at most 1,000 rows. Increase its limit within cluster constraints or partition the time window and export all results. Configure equivalent result limits and pagination in other SIEMs; UI truncation is not evidence that no other matches exist.
+
+## Import indicators once, retain metadata
+
+Use [../indicators/iocs.csv](../indicators/iocs.csv); resolve provenance through [../indicators/sources.json](../indicators/sources.json).
+
+### Sentinel watchlist
+
+Create `NemesIIS_IOCs` with CSV header row and search key **value**. Preserve all six columns. The network query separates IPv4 from exact host matches, brings role/confidence/source into each result and does not treat scanner hits as malicious by default.
+
+For file hashes in Sentinel with Defender tables:
+
+```kusto
+let Hashes = _GetWatchlist("NemesIIS_IOCs")
+    | where type == "sha256"
+    | project IocSHA256 = tolower(tostring(value)), confidence, source_id, context;
+DeviceFileEvents
+| where Timestamp >= datetime(2026-12-08T00:00:00Z)
+| extend IocSHA256 = tolower(SHA256)
+| where isnotempty(IocSHA256)
+| lookup kind=inner Hashes on IocSHA256
+| project Timestamp, DeviceName, FolderPath, FileName, IocSHA256,
+    InitiatingProcessFileName, confidence, source_id, context
+```
+
+Not all Defender events populate SHA-256. A missing value is a telemetry gap, not a negative hash result; collect the file hash through approved tooling.
+
+### Splunk lookup
+
+Upload the CSV as lookup file `nemesiis_iocs.csv`. For normalized firewall/proxy data, replace the example index and IP field:
+
+Set `lookup_type` **before** the lookup:
+
+```spl
+index=YOUR_NETWORK_INDEX earliest="12/08/2026:00:00:00" latest=now
+| eval lookup_type="ipv4"
+| lookup nemesiis_iocs.csv type AS lookup_type value AS dest_ip
+    OUTPUT role confidence source_id context
+| where isnotnull(source_id)
+| table _time src_ip dest_ip dest_port role confidence source_id context
+```
+
+Use `src_ip` instead of `dest_ip` to pivot on inbound exploit-source addresses. An outbound C2 lookup against an inbound client field changes the meaning of the result. For domain lookups normalize the **parsed hostname** to lowercase and strip only a trailing dot, then use `type="domain"`. Do not substring-match an IP, scan an entire URL for an exact-domain comparison, or block an entire hosting provider.
+
+### Other SIEMs
+
+Map IP values to the correct source/destination fields, domains to parsed DNS/HTTP hosts, URLs to complete normalized URLs, SHA-256 to whole-file SHA-256, and file/path/task/marker values to appropriate endpoint telemetry.
+
+`url` rows are literal URLs, except the explicitly labeled `staging-prefix` row. Do not compare full URL rows with only URI-path fields. Scheme, port, path case and query-string representation matter; document any normalization and avoid silently broadening matches.
+
+## Correlation and triage
+
+1. In IIS/WAF telemetry find abnormal paths with multi-dot traversal, Unicode delimiter/line separator combinations, VB code fragments or WinSxS target paths. Retain the original path and full status/substatus.
+2. Correlate by server and time with worker-process execution. Use process GUIDs/unique IDs and creation timestamps, not PID alone. Follow **descendants**, not only the direct-parent query.
+3. Investigate `vbc.exe` as a compiler lead, not a standalone exploit verdict. Normal compilation can match.
+4. Hunt for key searches, `AutoGenKeys`, credential/metadata access, temp payloads, changed web files, new tasks/Run values and unusual outbound traffic.
+5. Examine 4663 file-access events only if the required auditing/SACL existed. Examine its access mask; an event is not proof of successful compilation or execution.
+6. Account for wholly in-process exploitation and missing command-line/script-block logging. Also examine EDR memory/module telemetry and application-specific evidence.
+
+Correlate with authorized vulnerability testing and legitimate deployments. Signed Zoom executables, dual-use tools, mining pools, scanners and filenames must not be automatically labeled malware. Use the register's confidence/context in alert routing and triage.
+
+Behavior sources: Huntress, Rapid7, Field Effect, CrowdStrike, Unit 42, eSentire and Elastic; exact URLs and access status are in [sources.json](../indicators/sources.json). These locally written queries are not copies or claimed equivalents of vendor-managed detections.

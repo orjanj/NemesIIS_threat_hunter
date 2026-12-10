@@ -1,0 +1,131 @@
+type,value,role,confidence,source_id,context
+ipv4,38.107.226.234,exploit-source,correlation,rapid7,Reported source address
+ipv4,23.166.88.228,exploit-source,correlation,rapid7,Reported source address
+ipv4,68.168.29.23,exploit-source,correlation,rapid7,Reported source address
+ipv4,67.220.7.79,exploit-source,correlation,rapid7,As printed by Rapid7; differs from eSentire 67.220.72.79
+ipv4,23.166.88.28,exploit-source,correlation,rapid7,Reported source address
+ipv4,38.114.120.119,exploit-source,correlation,rapid7,Reported source address
+ipv4,38.91.106.108,exploit-source,correlation,rapid7,Reported source address
+ipv4,38.75.137.171,exploit-source,correlation,rapid7,Reported source address
+ipv4,68.168.29.21,exploit-source,correlation,rapid7,Reported source address
+ipv4,23.166.88.129,exploit-source,correlation,rapid7,Reported source address
+ipv4,169.197.142.15,exploit-source,correlation,rapid7,Reported source address
+ipv4,67.220.73.34,exploit-source,correlation,rapid7,Reported source address
+ipv4,38.143.66.60,exploit-source,correlation,rapid7,Reported source address
+ipv4,67.220.85.202,exploit-source,correlation,rapid7,Reported source address
+ipv4,68.164.5.119,exploit-source,correlation,rapid7,Reported source address
+ipv4,38.91.107.112,exploit-source,correlation,esentire,Valid independent source for malformed Rapid7 entry
+ipv4,103.96.1.40,exploit-source,correlation,esentire,Reported source address
+ipv4,23.166.88.6,exploit-source,correlation,esentire,Reported source address
+ipv4,23.157.88.31,exploit-source,correlation,esentire,Reported source address
+ipv4,23.154.136.177,exploit-source,correlation,esentire,Reported source address
+ipv4,38.114.123.5,exploit-source,correlation,esentire,Reported source address
+ipv4,38.91.106.5,exploit-source,correlation,esentire,Reported source address
+ipv4,38.91.107.101,exploit-source,correlation,esentire,Reported source address
+ipv4,38.99.82.151,exploit-source,correlation,esentire,Reported source address
+ipv4,67.220.72.79,exploit-source,correlation,esentire,As printed by eSentire; not silently merged with Rapid7
+ipv4,186.190.215.154,exploit-source,correlation,esentire,Reported source address
+ipv4,186.190.215.162,exploit-source,correlation,esentire,Reported source address
+ipv4,169.197.142.177,exploit-source,correlation,esentire,Reported source address
+ipv4,134.195.198.8,exploit-source,correlation,esentire,Reported source address
+ipv4,144.91.96.31,timing-only,correlation,esentire,Timing association only
+ipv4,91.216.32.72,scanner,scanner,esentire,Identified as Outpost24 scanner; not malicious attribution
+ipv4,74.50.120.36,iis-probe,scanner,esentire,Probe source; does not establish exploitation
+ipv4,108.181.0.63,iis-probe,scanner,esentire,Probe source
+ipv4,66.240.246.89,iis-probe,scanner,esentire,Probe source
+ipv4,71.6.242.87,iis-probe,scanner,esentire,Probe source
+ipv4,71.6.245.177,iis-probe,scanner,esentire,Probe source
+ipv4,71.6.245.230,iis-probe,scanner,esentire,Probe source
+ipv4,71.6.246.34,iis-probe,scanner,esentire,Probe source
+ipv4,71.6.246.115,iis-probe,scanner,esentire,Probe source
+ipv4,38.33.137.165,staging-c2,reported-malicious,rapid7,Stager port 30858; beacon port 21053
+ipv4,38.33.137.163,staging,reported-malicious,bitdefender-csv,Observed ports 3083 and 8083
+ipv4,38.33.137.145,staging,reported-malicious,bitdefender-csv,Observed ports 30858 and 30585
+ipv4,212.83.162.37,payload-host,reported-malicious,bitdefender-csv,band.png downloaded as nvm.exe
+ipv4,149.71.98.81,exploit-source,correlation,bitdefender-csv,NemesIIS check requests
+ipv4,177.72.161.228,follow-on-source,correlation,bitdefender-csv,Hands-on follow-on activity; port 443
+ipv4,149.104.111.71,payload-host,reported-malicious,field-effect,Variant D x and nw.exe
+ipv4,179.43.175.22,payload-host,reported-malicious,field-effect,Variant E staging
+ipv4,45.248.9.172,payload-host,reported-malicious,field-effect,Port 8518; attempted blocked delivery
+ipv4,45.86.68.64,payload-host,reported-malicious,field-effect,1.ps1 in-memory download
+ipv4,132.243.175.158,payload-host,reported-malicious,huntress-csv,FinalNimAgent.exe port 8008
+ipv4,129.226.91.205,reverse-shell,reported-malicious,huntress,Port 8081
+ipv4,38.102.85.181,payload-host,reported-malicious,huntress,Invoke-ConPtyShell
+ipv4,45.39.198.18,payload-host,reported-malicious,huntress,install.ps1
+ipv4,134.255.225.217,payload-host,reported-malicious,huntress-csv,Port 8082; miner and configuration
+ipv4,180.71.194.241,payload-host,reported-malicious,huntress-csv,Ports 4999 and 5999
+ipv4,38.242.137.130,payload-host,reported-malicious,huntress-csv,Port 7000
+ipv4,59.96.60.100,payload-host,reported-malicious,huntress-csv,Port 6767
+ipv4,149.56.17.168,payload-host,reported-malicious,huntress-csv,Port 8384
+ipv4,104.243.43.115,mining-pool,correlation,huntress-csv,Port 443 private pool
+ipv4,102.220.160.82,outbound-connection,correlation,esentire,Direction/context required
+domain,r87.me,dns-probe,correlation,esentire,Out-of-band DNS probe
+domain,179.43.175.22.nip.io,payload-host,reported-malicious,field-effect,Specific hostname only; not all nip.io
+domain,888317.xyz,c2,reported-malicious,field-effect,TDGate; source credits Blackpoint Cyber
+domain,c05.45-39-198-18.sslip.io,c2,reported-malicious,huntress,Specific hostname only
+domain,kaquanhao.oss-cn-hongkong.aliyuncs.com,payload-host,reported-malicious,huntress,NukeRAT download host; not all aliyuncs.com
+domain,td-pool-01.f1push-eino.workers.dev,mining-pool,correlation,huntress,Specific worker; not all workers.dev
+domain,pub-9156483da38d45109355f96a7ae12cc1.r2.dev,payload-host,reported-malicious,huntress-csv,Specific R2 bucket; not all r2.dev
+domain,gulf.moneroocean.stream,mining-pool,correlation,field-effect,Embedded address; legitimate shared pool
+url,https://filebin.net/nemesiis2026/,staging-prefix,correlation,field-effect,Specific folder; not a block recommendation for filebin.net
+url,http://38.33.137.165:30858/Wmdrb,stager,reported-malicious,rapid7,Do not retrieve or execute
+url,http://38.33.137.165:21053/Swagger/Display/ver2/v9.26/cloud/2A8GE,c2,reported-malicious,bitdefender-csv,GET polling
+url,http://38.33.137.165:21053/Swagger/Define/ver2/v4.01/cloud/XLNZ7,c2,reported-malicious,bitdefender-csv,POST upload
+url,http://212.83.162.37/band.png,payload,reported-malicious,bitdefender-csv,Executable disguised as image
+url,http://149.104.111.71/x,stager,reported-malicious,field-effect,Variant D
+url,http://149.104.111.71/nw.exe,payload,reported-malicious,field-effect,Variant D
+url,http://45.86.68.64/1.ps1,stager,reported-malicious,field-effect,Script download
+url,http://45.248.9.172:8518/image/tools/cve.exe,payload,reported-malicious,field-effect,Attempted blocked delivery
+url,https://179.43.175.22.nip.io/dl/avkiller_2d.zip,payload,reported-malicious,field-effect,Variant E archive
+url,https://179.43.175.22.nip.io/dl/v8agent.exe,payload,reported-malicious,field-effect,Variant E agent
+sha256,49802358d111c1e28a9919f50cc3e42f146381ec27bf3135c32035866ff3f377,stager,reported-malicious,rapid7,Wmdrb
+sha256,0c1abd84493b0f6b8599c643fdfa448c3f48b50035f2df16e09f4d1f803e39b7,ransomware,reported-malicious,bitdefender-csv,Mallox detection; random svchost suffixes
+sha256,56813d5b3e613d332cb471b1a777c111a87cb16bfa568a23b639f7bc16b17666,dropper,reported-malicious,bitdefender-csv,C:\Users\Public\nvm.exe
+sha256,92e0ef107b8f1091b57d552075417d246cb2ece5abef48c85da58d63c4bb7bbd,loader,reported-malicious,field-effect,Variant D x script
+sha256,f004643fe2538eae4051661e0a567498d46c81c934bf0e0a8ea2ed454e39cc41,tdgate,reported-malicious,field-effect,nw.exe also saved as svchost.exe
+sha256,848b00a1917641c94c516f7df6f76cd15430067227fdcb8dbefb75645c8f2259,payload,reported-malicious,field-effect,cve.exe
+sha256,64e12790ce9c2034a88f5ab07bbce5ff7f44a0709e06b908a52df239b0ab8cdb,sideload-dll,reported-malicious,field-effect,WINMM.dll beside zoom.exe in temp
+sha256,9783cdd475c54ec21a035b5035c80329fa14be830c71c7c133de06ed98ad86d8,signed-loader,legitimate-binary,field-effect,Signed Zoom executable abused for side loading; not malicious alone
+sha256,a976f0d51770b827dc18a34203d5553d09c95834183e8a614b648ce5f8963e01,configuration,correlation,field-effect,config_oegzvp.tmp
+sha256,1a7e72ba208a6bf250530ff5b7796fda7aa23fb7db9ddcde0f894675b48529c0,script,reported-malicious,huntress-csv,recovery-stage.ps1
+sha256,1e2d3265e4b6eb47f79a5b0aa7c81e809aece78f302b328054dce44be4e11e96,script,reported-malicious,huntress-csv,Administrator_svc.ps1
+sha256,3759c83512fb5e5012177285393a5ddcc3b221ca426373da997d5dd7dc029adb,miner-script,reported-malicious,huntress-csv,f script
+sha256,5ca0e85ccae777ee3e0ffcf3588bc7fe03229753f4e9e49331426ef7a28c1257,payload,reported-malicious,huntress-csv,Hosted on specific Aliyun hostname
+sha256,7ae476e5512cfc5a1b8e43047ffd4e9d04b0e5d4ba80db5e1c0f3c99f655ebfe,payload,reported-malicious,huntress-csv,FinalNimAgent.exe
+sha256,904f2ba6d5a4d7d1987170f87d21b6d8c2cb32dc17bb2a3576e168ea2fd6dbb9,payload,reported-malicious,huntress-csv,EfsRuntime.cs.gz
+sha256,99d8cac47b4375cc521d625fdbb3ef80dd735fb0b698c79b5d43dac1fb974820,webshell,reported-malicious,huntress-csv,ASPX web shell
+sha256,9a8e9d587b570d4074f1c8317b163aa8d0c566efd88f294d9d85bc7776352a28,privilege-escalation,correlation,huntress-csv,GodPotato dual-use tool
+sha256,9b37d451a5ff56a337a5398713326e98b07f70c672e3a1fd642dfc68a016d97b,dropper,reported-malicious,huntress-csv,agent-windows-stable
+sha256,a07b4c8cb8c9703ea2a93e02f8e37c18b2c1ded8a01c35061abc8aafd6749636,payload,reported-malicious,huntress-csv,No filename supplied
+sha256,a50d9954c0a50e5804065a8165b18571048160200249766bfa2f75d03c8cb6d0,payload,reported-malicious,huntress-csv,svchost malware
+sha256,0d3f761873a729132988c52770e8aa379724e582bf37fc917c07e05bed1a7fa3,miner-config,correlation,huntress-csv,tesst.json
+sha256,29034afdc04c9ba19b0c14c4f62ac3adecebd161366f4dcb511f170b47bc4faa,miner,reported-malicious,huntress-csv,netsrv.exe from port 7000
+sha256,30f1d6969e87afd2412be26dcd1bf2327345a76f718c40bddd5691f6123d28a2,miner,reported-malicious,huntress-csv,netsrv.exe from port 8082
+sha256,90a17fd47fe1042cd86ae32fba8d9a5ccdef6162578d9c384fe534112700fb64,reverse-shell-tool,correlation,huntress-csv,Invoke-ConPtyShell.ps1; dual-use tool
+filename,m15.dll,memory-module,correlation,huntress,Disk absence expected for some deployments
+filename,netsvc.exe,miner,correlation,huntress,Correlate directory and hash
+filename,netsrv.exe,miner,correlation,huntress-csv,Correlate directory and hash
+filename,nm-helper.exe,miner,correlation,huntress,Correlate directory and hash
+filename,gp.exe,privilege-escalation,correlation,huntress,Expected reported path Windows Temp
+filename,iis2.exe,payload,correlation,field-effect,FinalNimAgent saved under another name
+filename,FinalNimAgent.exe,payload,correlation,huntress-csv,Correlate hash
+filename,WinComponent.lnk,persistence,correlation,field-effect,All-users startup shortcut
+filename,zz_probe.txt,write-probe,correlation,field-effect,May be deleted after use
+filepath,C:\ProgramData\winsvc.exe,persistence,correlation,field-effect,Variant E
+filepath,C:\Users\Public\nvm.exe,dropper,correlation,bitdefender-csv,Disguised image download
+filepath,C:\Users\Public\AGHelper_x64.exe,payload,correlation,field-effect,Reported path
+filepath,C:\Windows\Temp\svchost.exe,payload,correlation,huntress,Often --bypass; not System32 svchost
+filepath,C:\Windows\Temp\svc.exe,payload,correlation,field-effect,Attempted blocked delivery
+filepath,C:\Windows\Temp\p.ps1,script,correlation,field-effect,Filebin delivered script
+filepath,C:\ProgramData\b.bat,miner-script,correlation,bitdefender-csv,May be deleted after execution
+task,WinComponent,persistence,correlation,field-effect,Logon task; name alone not proof
+task,WinUpdate,persistence,correlation,field-effect,Startup task; name alone not proof
+task,WinWatchdog,persistence,correlation,field-effect,Five minute task; may run as app pool
+registry_value,WinComponent,persistence,correlation,field-effect,Run value name in HKLM or loaded user hives
+marker,NEMESIIS-RCE:,execution-check,correlation,huntress,May also originate from authorized testing
+marker,__NEMESIIS_DONE__,execution-check,correlation,esentire,Output marker
+marker,NEMESIIS-END,execution-check,correlation,field-effect,Output wrapper
+marker,NEMESIIS-CMD-BEGIN,execution-check,correlation,field-effect,Reported Sophos marker
+marker,NEMESIIS-CMD-END,execution-check,correlation,field-effect,Reported Sophos marker
+marker,ARTEX-P5-,script-output,correlation,field-effect,Does not establish ARTEX attribution
+marker,ENDNMSS,script-output,correlation,field-effect,Output wrapper

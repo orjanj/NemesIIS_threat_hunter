@@ -1,0 +1,18 @@
+// Microsoft Sentinel legacy W3CIISLog table, not a generic WAF schema.
+// Adjust field mapping if IIS data is ingested into a custom table.
+// No HTTP status or latency restriction: 404/500 do not rule out execution.
+let Since = datetime(2026-12-08T00:00:00Z);
+W3CIISLog
+| where TimeGenerated between (Since .. now())
+| extend RawRequest = strcat(csUriStem, "?", csUriQuery)
+| extend Request = tolower(url_decode(url_decode(RawRequest)))
+| extend Traversal = Request matches regex @"[/\\]\.{3,}[/\\]",
+    WinSxS = Request contains "windows/winsxs/" and Request contains "default.aspx",
+    Delimiters = Request matches regex @"[\x{201c}\x{201d}\x{ff02}]" and Request contains "\u2028",
+    VBCode = Request matches regex @"shared[\s_]+sub[\s_]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell"
+| where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
+| extend HuntReason = iff((Traversal or WinSxS) and (Delimiters or VBCode),
+    "Attempted source injection; execution unconfirmed", "WinSxS path pivot only")
+| project TimeGenerated, Computer, cIP, csMethod, csUriStem, csUriQuery,
+    scStatus, csUserAgent, HuntReason
+| order by TimeGenerated asc

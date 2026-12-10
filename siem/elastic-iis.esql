@@ -1,0 +1,15 @@
+FROM logs-iis.access-*
+| WHERE @timestamp >= TO_DATETIME("2026-12-08T00:00:00Z")
+| EVAL request = TO_LOWER(URL_DECODE(URL_DECODE(url.original)))
+| WHERE (
+    (request LIKE "*/.../*" OR request LIKE "*windows/winsxs/*default.aspx*")
+    AND (
+        request LIKE "*shared*sub*new*"
+        OR request LIKE "*httpcontext.current*"
+        OR request LIKE "*wscript.shell*"
+        OR request LIKE "*#const*"
+    )
+  ) OR request LIKE "*windows/winsxs/*default.aspx*"
+| KEEP @timestamp, host.name, source.ip, http.request.method, http.response.status_code, url.original
+| SORT @timestamp ASC
+| LIMIT 1000

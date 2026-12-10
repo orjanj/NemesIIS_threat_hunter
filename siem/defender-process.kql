@@ -1,0 +1,24 @@
+// Microsoft Defender XDR advanced hunting. Requires DeviceProcessEvents.
+// Direct parent + standalone campaign/key-discovery pivots, not full ancestry.
+let Since = datetime(2026-12-08T00:00:00Z);
+DeviceProcessEvents
+| where Timestamp between (Since .. now())
+| extend WorkerChild = InitiatingProcessFileName =~ "w3wp.exe",
+    KeyDiscovery = (ProcessCommandLine contains "machineKey" and ProcessCommandLine contains "findstr")
+        or (ProcessCommandLine contains "AutoGenKeys" and ProcessCommandLine contains "query"),
+    CampaignMarker = ProcessCommandLine has_any ("NEMESIIS", "ENDNMSS")
+        or ProcessCommandLine contains "ARTEX-P5-"
+| where (WorkerChild and FileName in~ (
+    "vbc.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "sqlps.exe",
+    "whoami.exe", "hostname.exe", "ipconfig.exe", "net.exe", "net1.exe",
+    "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
+    "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
+    or KeyDiscovery or CampaignMarker
+| extend HuntReason = case(KeyDiscovery, "Key discovery; correlate with IIS ancestry",
+    CampaignMarker, "Campaign marker; authorized testing can match",
+    FileName =~ "vbc.exe", "Compiler lead; normal ASP.NET compilation can match",
+    "Unexpected direct IIS child")
+| project Timestamp, DeviceName, AccountName, FileName, FolderPath,
+    ProcessId, ProcessCommandLine, InitiatingProcessFileName,
+    InitiatingProcessId, InitiatingProcessCommandLine, HuntReason, ReportId
+| order by Timestamp asc

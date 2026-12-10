@@ -1,0 +1,22 @@
+// Sentinel WindowsEvent table with EventData as a dynamic property bag.
+// Requires ingestion of Security 4688/4663 and/or Sysmon 1.
+// This is NOT a query for the differently shaped SecurityEvent table.
+let Since = datetime(2026-12-08T00:00:00Z);
+WindowsEvent
+| where TimeGenerated between (Since .. now())
+| where (Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4688, 4663))
+    or (Provider == "Microsoft-Windows-Sysmon" and EventID == 1)
+| extend Image = iff(EventID == 4688, tostring(EventData.NewProcessName),
+        iff(EventID == 4663, tostring(EventData.ProcessName), tostring(EventData.Image))),
+    Parent = iff(EventID == 4688, tostring(EventData.ParentProcessName), tostring(EventData.ParentImage)),
+    CommandLine = tostring(EventData.CommandLine),
+    ObjectName = tostring(EventData.ObjectName),
+    AccessMask = tostring(EventData.AccessMask)
+| where (EventID == 4663 and Image endswith @"\w3wp.exe"
+        and ObjectName contains @"\WinSxS\" and ObjectName endswith @"\default.aspx")
+    or (Parent endswith @"\w3wp.exe"
+        and Image matches regex @"(?i)\\(vbc|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
+    or CommandLine contains "NEMESIIS"
+    or CommandLine contains "AutoGenKeys"
+| project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine, ObjectName, AccessMask
+| order by TimeGenerated asc

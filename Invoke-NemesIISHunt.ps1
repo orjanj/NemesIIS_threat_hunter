@@ -1,0 +1,562 @@
+#requires -Version 5.1
+<#
+.SYNOPSIS
+Local, non-remediating Windows hunt for reported NemesIIS activity.
+.DESCRIPTION
+Reads local telemetry and optional file hashes. Writes reports only in a new
+output directory. No exploit requests, payload downloads or configuration changes.
+See README.md and IOCS.md for prerequisites, evidence handling and blind spots.
+#>
+[CmdletBinding()]
+param(
+    [datetime]$Since = ([datetime]'2026-12-08T00:00:00Z').ToUniversalTime(),
+    [datetime]$Until = [datetime]::UtcNow,
+    [string[]]$IisLogPath,
+    [string[]]$WebRoot,
+    [string[]]$ArtifactPath,
+    [ValidateRange(1, 10000000)][int]$MaxEventsPerLog = 100000,
+    [ValidateRange(1, 10000000)][int]$MaxFilesPerRoot = 100000,
+    [ValidateRange(1, 1048576)][int]$MaxHashMB = 100,
+    [ValidateRange(1, 1048576)][int]$MaxLogMB = 1024,
+    [switch]$HashFiles,
+    [string]$OutputDirectory,
+    [switch]$ShowIndicators
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+# Numeric FileSystemRights bits, so the checks need no Windows-only enum types.
+$script:ObjectWriteMask = 0x2 -bor 0x4 -bor 0x10 -bor 0x40 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x10000000 -bor 0x40000000
+$script:AncestorWriteMask = 0x40 -bor 0x10000 -bor 0x40000 -bor 0x80000 -bor 0x10000000
+$script:DriveRootWriteMask = 0x40 -bor 0x40000 -bor 0x80000 -bor 0x10000000
+
+function Get-PathSyntaxProblem {
+    param([AllowEmptyString()][string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return 'Empty path.' }
+    if ($Path -notmatch '^[A-Za-z]:\\') {
+        return 'Not an absolute local drive path; UNC, device, relative and unexpanded paths are never accessed.'
+    }
+    $rest = $Path.Substring(3)
+    if ($rest -match '[:*?"<>|/%]') {
+        return 'Path contains rejected characters (stream separators, wildcards, forward slashes or unexpanded variables).'
+    }
+    foreach ($segment in $rest.Split('\')) {
+        if ($segment -eq '.' -or $segment -eq '..') { return 'Relative path segments are rejected.' }
+    }
+    return $null
+}
+
+function Get-PathChain {
+    param([string]$Path)
+    $current = $Path.Substring(0, 3)
+    $current
+    foreach ($part in @($Path.Substring(3).Split('\') | Where-Object { $_ })) {
+        $current = if ($current.EndsWith('\')) { $current + $part } else { $current + '\' + $part }
+        $current
+    }
+}
+
+function Get-UnsafeDirectoryReason {
+    param([string]$Path)
+    $problem = Get-PathSyntaxProblem $Path
+    if ($problem) { return $problem }
+    $drive = [System.IO.DriveInfo]::new($Path.Substring(0, 1))
+    if ($drive.DriveType -ne [System.IO.DriveType]::Fixed) {
+        return "Drive $($drive.Name) is $($drive.DriveType), not a local fixed drive."
+    }
+    # GetAttributes does not traverse a final reparse point, so each component is
+    # inspected before anything beneath it is opened.
+    foreach ($component in @(Get-PathChain $Path)) {
+        try { $attributes = [System.IO.File]::GetAttributes($component) }
+        catch { return "Directory missing or inaccessible: $component" }
+        if ($attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+            return "Reparse point (link, junction or mount point) in path: $component"
+        }
+        if (-not ($attributes -band [System.IO.FileAttributes]::Directory)) { return "Not a directory: $component" }
+    }
+    return $null
+}
+
+function Format-Sid {
+    param([string]$Sid)
+    try {
+        $name = ([System.Security.Principal.SecurityIdentifier]$Sid).Translate([System.Security.Principal.NTAccount]).Value
+        return "$name ($Sid)"
+    }
+    catch { return $Sid }
+}
+
+function Get-AclProblem {
+    param([string]$Path, [long]$Mask, [string[]]$TrustedSid)
+    $acl = Get-Acl -LiteralPath $Path
+    $sidType = [System.Security.Principal.SecurityIdentifier]
+    $owner = [string]$acl.GetOwner($sidType).Value
+    if ($owner -notin $TrustedSid) { "$Path is owned by untrusted principal $(Format-Sid $owner)." }
+    foreach ($rule in @($acl.GetAccessRules($true, $true, $sidType))) {
+        if ([string]$rule.AccessControlType -ne 'Allow') { continue }
+        if (([int]$rule.PropagationFlags -band 2) -ne 0) { continue }
+        $sid = [string]$rule.IdentityReference.Value
+        if ($sid -in $TrustedSid) { continue }
+        if (([long]$rule.FileSystemRights -band $Mask) -ne 0) {
+            "$Path grants write, delete or permission rights to $(Format-Sid $sid)."
+        }
+    }
+}
+
+function Assert-TrustedLocation {
+    param([string]$Directory, [string[]]$File, [string[]]$TrustedSid)
+    $reason = Get-UnsafeDirectoryReason $Directory
+    if ($reason) { throw "Refusing to use $Directory`: $reason" }
+    $problems = [System.Collections.Generic.List[string]]::new()
+    $chain = @(Get-PathChain $Directory)
+    for ($i = 0; $i -lt $chain.Count; $i++) {
+        $mask = if ($i -eq $chain.Count - 1) { $script:ObjectWriteMask }
+        elseif ($i -eq 0) { $script:DriveRootWriteMask }
+        else { $script:AncestorWriteMask }
+        foreach ($problem in @(Get-AclProblem $chain[$i] $mask $TrustedSid)) { $problems.Add($problem) }
+    }
+    foreach ($path in @($File)) {
+        $attributes = [System.IO.File]::GetAttributes($path)
+        if ($attributes -band ([System.IO.FileAttributes]::ReparsePoint -bor [System.IO.FileAttributes]::Directory)) {
+            $problems.Add("$path is not a regular file.")
+            continue
+        }
+        foreach ($problem in @(Get-AclProblem $path $script:ObjectWriteMask $TrustedSid)) { $problems.Add($problem) }
+    }
+    if ($problems.Count -gt 0) {
+        throw ("Refusing to run: principals other than Administrators, SYSTEM, TrustedInstaller or the current user " +
+            "could modify the tool or its reports. See README 'Secure placement'.`n" + ($problems -join "`n"))
+    }
+}
+
+$onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if (-not $onWindows -and -not $ShowIndicators) {
+    throw 'Live hunting requires Windows. Use -ShowIndicators or run the synthetic tests on other platforms.'
+}
+if ($onWindows) {
+    if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+        throw 'Use 64-bit PowerShell on 64-bit Windows to avoid filesystem and registry redirection.'
+    }
+    $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $trustedSids = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', 'S-1-3-0', $currentSid)
+    Assert-TrustedLocation $PSScriptRoot @((Join-Path $PSScriptRoot 'Invoke-NemesIISHunt.ps1'), (Join-Path $PSScriptRoot 'NemesIIS.Hunting.psm1')) $trustedSids
+    Assert-TrustedLocation (Join-Path $PSScriptRoot 'indicators') @(Join-Path $PSScriptRoot 'indicators\iocs.csv') $trustedSids
+}
+Import-Module (Join-Path $PSScriptRoot 'NemesIIS.Hunting.psm1') -Force -ErrorAction Stop
+$indicators = @(Import-NemesIndicators (Join-Path $PSScriptRoot 'indicators\iocs.csv'))
+if ($ShowIndicators) { $indicators; return }
+$Since = $Since.ToUniversalTime()
+$Until = $Until.ToUniversalTime()
+if ($Since -ge $Until) { throw '-Since must precede -Until.' }
+$resolvePath = { param($Path) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
+$IisLogPath = @($IisLogPath | Where-Object { $_ } | ForEach-Object { & $resolvePath $_ })
+$WebRoot = @($WebRoot | Where-Object { $_ } | ForEach-Object { & $resolvePath $_ })
+$ArtifactPath = @($ArtifactPath | Where-Object { $_ } | ForEach-Object { & $resolvePath $_ })
+
+$reportName = 'nemesiis-{0}-{1}' -f [datetime]::UtcNow.ToString('yyyyMMddTHHmmssZ'), [guid]::NewGuid().ToString('N').Substring(0, 8)
+if ($OutputDirectory) { $OutputDirectory = & $resolvePath $OutputDirectory }
+else {
+    $reportsRoot = Join-Path $PSScriptRoot 'reports'
+    if (-not (Test-Path -LiteralPath $reportsRoot)) { $null = New-Item -ItemType Directory -Path $reportsRoot }
+    $OutputDirectory = Join-Path $reportsRoot $reportName
+}
+Assert-TrustedLocation (Split-Path -Parent $OutputDirectory) @() $trustedSids
+if (Test-Path -LiteralPath $OutputDirectory) { throw 'OutputDirectory must not already exist; reports are never overwritten.' }
+$null = New-Item -ItemType Directory -Path $OutputDirectory
+$reportAcl = [System.Security.AccessControl.DirectorySecurity]::new()
+$reportAcl.SetAccessRuleProtection($true, $false)
+foreach ($sid in @('S-1-5-18', 'S-1-5-32-544', $currentSid) | Sort-Object -Unique) {
+    $reportAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new(
+        [System.Security.Principal.SecurityIdentifier]::new($sid), 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+}
+Set-Acl -LiteralPath $OutputDirectory -AclObject $reportAcl
+$findings = [System.Collections.Generic.List[object]]::new()
+$coverage = [System.Collections.Generic.List[object]]::new()
+$inventory = [ordered]@{}
+$started = [datetime]::UtcNow
+$script:activeSection = ''
+$script:sectionState = 'Complete'
+$script:sectionCount = 0
+
+function Add-Finding {
+    param([string]$Rule, [string]$Location, [string]$Evidence, [string]$Severity = 'Warning',
+        [string]$TimeUtc = '', [string]$Indicator = '', [string]$SourceId = '')
+    if ($Evidence.Length -gt 8192) {
+        $Evidence = $Evidence.Substring(0, 8192) + " [truncated; $($Evidence.Length) characters]"
+    }
+    $findings.Add([pscustomobject][ordered]@{
+        Severity = $Severity; Rule = $Rule; Section = $script:activeSection
+        TimeUtc = $TimeUtc; Location = $Location; Indicator = $Indicator
+        SourceId = $SourceId; Evidence = $Evidence
+    })
+    Write-Host "[$Severity] $Rule - $Location"
+}
+
+function Add-Gap {
+    param([string]$Location, [string]$Message)
+    $script:sectionState = 'Partial'
+    Add-Finding -Rule 'COVERAGE-GAP' -Location $Location -Evidence $Message -Severity 'Warning'
+}
+
+function Invoke-Section {
+    param([string]$Name, [scriptblock]$Action)
+    $script:activeSection = $Name
+    $script:sectionState = 'Complete'
+    $script:sectionCount = 0
+    Write-Host "`n=== $Name ==="
+    try { & $Action }
+    catch {
+        $script:sectionState = 'Partial'
+        Add-Finding -Rule 'CHECK-ERROR' -Location $Name -Evidence $_.Exception.Message -Severity 'Error'
+    }
+    $coverage.Add([pscustomobject]@{ Section = $Name; Status = $script:sectionState; Examined = $script:sectionCount })
+}
+
+function Get-EvidenceFile {
+    param([string]$Root, [int]$Limit)
+    $reason = Get-UnsafeDirectoryReason $Root
+    if ($reason) {
+        Add-Gap $Root $reason
+        return
+    }
+    $pending = [System.Collections.Generic.Stack[string]]::new()
+    $pending.Push($Root)
+    $count = 0
+    while ($pending.Count -gt 0) {
+        $directory = $pending.Pop()
+        try {
+            $item = Get-Item -LiteralPath $directory -Force
+            if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                Add-Gap $directory 'Reparse-point directory skipped.'
+                continue
+            }
+            Get-ChildItem -LiteralPath $directory -Force | ForEach-Object {
+                if ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+                    Add-Gap $_.FullName 'Reparse point skipped.'
+                }
+                elseif ($_.PSIsContainer) { $pending.Push($_.FullName) }
+                else { $_ }
+            } | ForEach-Object {
+                $count++
+                if ($count -le $Limit) { $_ }
+            }
+            if ($count -gt $Limit) {
+                Add-Gap $Root "File enumeration stopped at limit $Limit; remaining files not examined."
+                return
+            }
+        }
+        catch { Add-Gap $directory $_.Exception.Message }
+    }
+}
+
+function Read-LocalXml {
+    param([string]$Path)
+    $settings = [System.Xml.XmlReaderSettings]::new()
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+    $reader = [System.Xml.XmlReader]::Create($Path, $settings)
+    try {
+        $document = [System.Xml.XmlDocument]::new()
+        $document.XmlResolver = $null
+        $document.Load($reader)
+        return ,$document
+    }
+    finally { $reader.Dispose() }
+}
+
+function Find-TextIoc {
+    param([string]$Text, [string]$Location, [string]$TimeUtc = '')
+    foreach ($ioc in @(Find-NemesTextIndicator -Text $Text -Indicators $indicators)) {
+        Add-Finding 'REPORTED-INDICATOR' $Location $Text -TimeUtc $TimeUtc -Indicator $ioc.value -SourceId $ioc.source_id
+    }
+}
+
+function Read-EventSource {
+    param([string]$LogName, [int[]]$Ids)
+    try {
+        $log = Get-WinEvent -ListLog $LogName
+        if (-not $log.IsEnabled) { Add-Gap $LogName 'Event channel is disabled.'; return }
+        $oldest = Get-WinEvent -LogName $LogName -Oldest -MaxEvents 1
+        if ($oldest.TimeCreated.ToUniversalTime() -gt $Since) {
+            Add-Gap $LogName "Oldest retained event is $($oldest.TimeCreated.ToUniversalTime().ToString('o')); earlier coverage unavailable."
+        }
+    }
+    catch { Add-Gap $LogName $_.Exception.Message; return }
+    $filter = @{ LogName = $LogName; Id = $Ids; StartTime = $Since; EndTime = $Until }
+    $readErrors = @()
+    Get-WinEvent -FilterHashtable $filter -MaxEvents ($MaxEventsPerLog + 1) -ErrorAction SilentlyContinue -ErrorVariable readErrors |
+        ForEach-Object {
+            $script:sectionCount++
+            if ($script:sectionCount -le $MaxEventsPerLog) {
+                $event = $_
+                $data = ConvertFrom-NemesEventXml $event.ToXml()
+                $location = "$LogName/$($event.RecordId)"
+                $time = $event.TimeCreated.ToUniversalTime().ToString('o')
+                if ($event.Id -eq 1 -or $event.Id -eq 4688) {
+                    if ($event.Id -eq 1) {
+                        $image = [string]$data['Image']; $parent = [string]$data['ParentImage']
+                    }
+                    else {
+                        $image = [string]$data['NewProcessName']; $parent = [string]$data['ParentProcessName']
+                    }
+                    $command = [string]$data['CommandLine']
+                    foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
+                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -TimeUtc $time -SourceId 'huntress;rapid7;field-effect'
+                    }
+                    Find-TextIoc "$image $command" $location $time
+                }
+                elseif ($event.Id -eq 4663) {
+                    if ($data['ProcessName'] -match '(?i)\\w3wp\.exe$' -and
+                        $data['ObjectName'] -match '(?i)\\winsxs\\.*\\default\.aspx$') {
+                        Add-Finding 'IIS-WINSXS-ACCESS' $location "Process=$($data['ProcessName']) Object=$($data['ObjectName']) AccessMask=$($data['AccessMask'])" -TimeUtc $time -SourceId 'field-effect'
+                    }
+                }
+                else {
+                    $text = ($data.Values | ForEach-Object { [string]$_ }) -join ' '
+                    Find-TextIoc $text $location $time
+                    if ($event.Id -eq 4104 -and $text -match '(?i)(machineKey|AutoGenKeys)' -and
+                        $text -match '(?i)(findstr|reg\s+query|Get-ItemProperty)') {
+                        Add-Finding 'SCRIPT-KEY-DISCOVERY' $location $text -TimeUtc $time -SourceId 'rapid7'
+                    }
+                }
+            }
+        }
+    if ($script:sectionCount -gt $MaxEventsPerLog) {
+        Add-Gap $LogName "Newest $MaxEventsPerLog matching events processed; older matching events omitted. Narrow the window or raise MaxEventsPerLog."
+    }
+    foreach ($readError in $readErrors) {
+        if ($readError.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
+            Add-Gap $LogName $readError.Exception.Message
+        }
+    }
+    Add-Gap $LogName 'Channel readability is not audit coverage: process command lines, Sysmon event selection, script-block logging and file SACLs must have been enabled before activity.'
+}
+
+$discoveredWeb = [System.Collections.Generic.List[string]]::new()
+$discoveredLogs = [System.Collections.Generic.List[string]]::new()
+$discoveredLogs.Add((Join-Path $env:SystemDrive 'inetpub\logs\LogFiles'))
+
+Invoke-Section 'Host and IIS inventory' {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        Add-Gap 'Privileges' 'Not elevated; Security logs and some files may be inaccessible. Re-run as administrator if authorized.'
+    }
+    $inventory['OS'] = Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber, LastBootUpTime
+    try { $inventory['Updates'] = @(Get-HotFix | Select-Object HotFixID, InstalledOn) }
+    catch { Add-Gap 'Hotfix inventory' $_.Exception.Message }
+    $inventory['PatchAssessment'] = 'Not determined. Hotfix inventory does not establish .NET fix applicability, supersedence or effective reboot state.'
+    $config = Join-Path $env:windir 'System32\inetsrv\config\applicationHost.config'
+    if (-not (Test-Path -LiteralPath $config)) {
+        Add-Gap $config 'IIS configuration unavailable; supply explicit WebRoot and IisLogPath values.'
+    }
+    else {
+        $xml = Read-LocalXml $config
+        foreach ($node in $xml.SelectNodes('/configuration/system.applicationHost/sites/site/application/virtualDirectory')) {
+            $path = [Environment]::ExpandEnvironmentVariables($node.GetAttribute('physicalPath'))
+            if ($path -match '^[a-zA-Z]:\\') { $discoveredWeb.Add($path) }
+            else { Add-Gap $path 'Non-local or unresolved web root not automatically scanned; collect separately.' }
+        }
+        $logNodes = $xml.SelectNodes('/configuration/system.applicationHost/sites/site/logFile | /configuration/system.applicationHost/sites/siteDefaults/logFile | /configuration/system.applicationHost/log/centralW3CLogFile')
+        foreach ($node in $logNodes) {
+            $path = [Environment]::ExpandEnvironmentVariables($node.GetAttribute('directory'))
+            if ($path) { $discoveredLogs.Add($path) }
+        }
+        $inventory['ApplicationPools'] = @($xml.SelectNodes('/configuration/system.applicationHost/applicationPools/add') |
+            ForEach-Object { [pscustomobject]@{ Name = $_.GetAttribute('name'); Runtime = $_.GetAttribute('managedRuntimeVersion') } })
+        $inventory['GlobalModules'] = @($xml.SelectNodes('/configuration/system.webServer/globalModules/add') |
+            ForEach-Object { [pscustomobject]@{ Name = $_.GetAttribute('name'); Image = $_.GetAttribute('image') } })
+    }
+    $script:sectionCount = 1
+}
+
+Invoke-Section 'Current processes and TCP connections' {
+    $processes = @(Get-CimInstance Win32_Process)
+    $byId = @{}
+    foreach ($process in $processes) { $byId[[int]$process.ProcessId] = $process }
+    foreach ($process in $processes) {
+        $script:sectionCount++
+        $parentName = ''
+        if ($byId.ContainsKey([int]$process.ParentProcessId)) {
+            $parent = $byId[[int]$process.ParentProcessId]
+            if ($parent.CreationDate -le $process.CreationDate) { $parentName = $parent.Name }
+        }
+        foreach ($rule in @(Test-NemesProcess ([string]$process.Name) $parentName ([string]$process.CommandLine))) {
+            Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -SourceId 'huntress;field-effect'
+        }
+        Find-TextIoc ([string]$process.CommandLine) "PID $($process.ProcessId)"
+    }
+    $inventory['IisWorkers'] = @($processes | Where-Object Name -eq 'w3wp.exe' | Select-Object ProcessId, ParentProcessId, CreationDate, ExecutablePath)
+    foreach ($connection in @(Get-NetTCPConnection)) {
+        $ip = $connection.RemoteAddress -replace '^::ffff:', ''
+        foreach ($ioc in @($indicators | Where-Object { $_.type -eq 'ipv4' -and $_.value -eq $ip })) {
+            Add-Finding 'TCP-REPORTED-IP' "PID $($connection.OwningProcess)" "$($connection.LocalAddress):$($connection.LocalPort) -> $ip`:$($connection.RemotePort) State=$($connection.State)" -Indicator $ioc.value -SourceId $ioc.source_id
+        }
+    }
+}
+
+Invoke-Section 'Security process and file events' { Read-EventSource 'Security' @(4688, 4663) }
+Invoke-Section 'Sysmon process network file and DNS events' { Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(1, 3, 11, 22) }
+Invoke-Section 'PowerShell script blocks' { Read-EventSource 'Microsoft-Windows-PowerShell/Operational' @(4104) }
+Invoke-Section 'PowerShell Core script blocks' { Read-EventSource 'PowerShellCore/Operational' @(4104) }
+
+Invoke-Section 'IIS W3C logs' {
+    $roots = @($discoveredLogs.ToArray()) + @($IisLogPath)
+    foreach ($root in @($roots | Where-Object { $_ } | Sort-Object -Unique)) {
+        foreach ($file in @(Get-EvidenceFile $root $MaxFilesPerRoot)) {
+            if ($file.Extension -ine '.log') { continue }
+            if ($file.Length -gt ($MaxLogMB * 1MB)) {
+                Add-Gap $file.FullName "Log exceeds MaxLogMB=$MaxLogMB; skipped."
+                continue
+            }
+            $script:sectionCount++
+            try {
+                Read-NemesW3CLog $file.FullName $Since $Until $indicators | ForEach-Object {
+                    if ($_.Kind -eq 'Gap') { Add-Gap $file.FullName $_.Evidence }
+                    else {
+                        Add-Finding $_.Rule "$($file.FullName):$($_.Line)" $_.Evidence -TimeUtc $_.TimeUtc -Indicator $_.Indicator -SourceId $_.SourceId
+                    }
+                }
+            }
+            catch { Add-Gap $file.FullName $_.Exception.Message }
+        }
+    }
+    if ($script:sectionCount -eq 0) { Add-Gap 'IIS logs' 'No readable .log files processed.' }
+}
+
+Invoke-Section 'File artifacts and optional SHA-256' {
+    $webRoots = @(@($discoveredWeb.ToArray()) + @($WebRoot) | Where-Object { $_ } | Sort-Object -Unique)
+    $artifactRoots = @(
+        (Join-Path $env:windir 'Temp')
+        (Join-Path $env:ProgramData 'netsvc')
+        $env:PUBLIC
+        (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup')
+    ) + @($ArtifactPath)
+    foreach ($root in @(@($webRoots) + @($artifactRoots) | Where-Object { $_ } | Sort-Object -Unique)) {
+        foreach ($file in Get-EvidenceFile $root $MaxFilesPerRoot) {
+            $script:sectionCount++
+            $rules = @(Get-NemesFileRule $file ($root -in $webRoots) $Since $indicators)
+            foreach ($rule in $rules) {
+                Add-Finding $rule.Rule $file.FullName "Size=$($file.Length) CreatedUtc=$($file.CreationTimeUtc.ToString('o')) ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Indicator $rule.Indicator -SourceId $rule.SourceId
+            }
+            if ($HashFiles) {
+                if ($file.Length -gt ($MaxHashMB * 1MB)) {
+                    Add-Gap $file.FullName "Not hashed: exceeds MaxHashMB=$MaxHashMB."
+                    continue
+                }
+                try {
+                    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                    foreach ($ioc in @($indicators | Where-Object { $_.type -eq 'sha256' -and $_.value -eq $hash })) {
+                        $severity = if ($ioc.confidence -eq 'reported-malicious') { 'High' } else { 'Warning' }
+                        Add-Finding 'FILE-SHA256' $file.FullName $ioc.context $severity -Indicator $hash -SourceId $ioc.source_id
+                    }
+                }
+                catch { Add-Gap $file.FullName $_.Exception.Message }
+            }
+        }
+    }
+    # Exact paths are also checked outside recursive roots, independently of timestamps.
+    foreach ($ioc in @($indicators | Where-Object type -eq 'filepath')) {
+        $reason = Get-UnsafeDirectoryReason (Split-Path -Parent $ioc.value)
+        if ($reason) {
+            if ($reason -notlike 'Directory missing*') { Add-Gap $ioc.value $reason }
+            continue
+        }
+        try { $attributes = [System.IO.File]::GetAttributes($ioc.value) }
+        catch [System.IO.FileNotFoundException], [System.IO.DirectoryNotFoundException] { continue }
+        catch { Add-Gap $ioc.value $_.Exception.Message; continue }
+        if (-not ($attributes -band [System.IO.FileAttributes]::Directory)) {
+            Add-Finding 'FILE-REPORTED-PATH' $ioc.value 'Reported artifact path exists; correlate hash and timeline.' -Indicator $ioc.value -SourceId $ioc.source_id
+        }
+    }
+    if (-not $HashFiles) { Add-Gap 'SHA-256' 'File hashing not requested. Use -HashFiles for bounded hashing of all enumerated files regardless of timestamps.' }
+    Add-Gap 'File coverage' 'Only selected roots scanned; app-pool profile temp directories, System32, Temporary ASP.NET Files and other volumes require explicit ArtifactPath. Timestamps may be forged. No content or memory inspection.'
+}
+
+Invoke-Section 'Scheduled tasks' {
+    foreach ($task in @(Get-ScheduledTask)) {
+        $script:sectionCount++
+        $actions = ($task.Actions | ForEach-Object {
+            foreach ($name in 'Execute', 'Arguments', 'ClassId', 'Data', 'WorkingDirectory') {
+                $property = $_.PSObject.Properties[$name]
+                if ($property -and $property.Value) { "$name=$($property.Value)" }
+            }
+        }) -join '; '
+        if ($task.TaskName -in @($indicators | Where-Object type -eq 'task' | ForEach-Object value)) {
+            Add-Finding 'TASK-REPORTED-NAME' "$($task.TaskPath)$($task.TaskName)" $actions -SourceId 'field-effect'
+        }
+        Find-TextIoc $actions "Task $($task.TaskPath)$($task.TaskName)"
+    }
+}
+
+Invoke-Section 'Services' {
+    foreach ($service in @(Get-CimInstance Win32_Service)) {
+        $script:sectionCount++
+        Find-TextIoc ([string]$service.PathName) "Service $($service.Name)"
+        if ($service.PathName -match '(?i)(\\temp\\svchost\.exe|\\programdata\\winsvc\.exe|\\netsvc\\)') {
+            Add-Finding 'SERVICE-ARTIFACT-PIVOT' $service.Name $service.PathName -SourceId 'huntress;field-effect'
+        }
+    }
+}
+
+Invoke-Section 'Run keys in loaded registry hives' {
+    $runKeys = @('Registry::HKEY_LOCAL_MACHINE\Software\Microsoft\Windows\CurrentVersion\Run',
+        'Registry::HKEY_LOCAL_MACHINE\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run')
+    foreach ($hive in @(Get-ChildItem 'Registry::HKEY_USERS')) {
+        $runKeys += "$($hive.PSPath)\Software\Microsoft\Windows\CurrentVersion\Run"
+    }
+    foreach ($key in $runKeys) {
+        if (Test-Path -LiteralPath $key) {
+            $script:sectionCount++
+            $values = Get-ItemProperty -LiteralPath $key
+            foreach ($property in $values.PSObject.Properties) {
+                if ($property.Name -eq 'WinComponent') {
+                    Add-Finding 'RUN-REPORTED-VALUE' $key ([string]$property.Value) -SourceId 'field-effect'
+                }
+                elseif ($property.Name -notmatch '^PS') { Find-TextIoc ([string]$property.Value) $key }
+            }
+        }
+    }
+    Add-Gap 'Registry' 'Only HKLM and currently loaded HKEY_USERS hives examined; unloaded user hives are not mounted.'
+}
+
+Invoke-Section 'Defender exclusions' {
+    try {
+        $preference = Get-MpPreference
+        $script:sectionCount = 1
+        $inventory['DefenderExclusionPaths'] = @($preference.ExclusionPath)
+        foreach ($path in @($preference.ExclusionPath)) {
+            if ($path -match '(?i)\\programdata\\netsvc(\\|$)') {
+                Add-Finding 'DEFENDER-MINER-EXCLUSION' $path 'Reported miner directory excluded from Defender.' -SourceId 'huntress'
+            }
+        }
+    }
+    catch { Add-Gap 'Defender preferences' $_.Exception.Message }
+}
+
+$summary = [ordered]@{
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.1.0'; Computer = $env:COMPUTERNAME
+    IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
+    StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
+    SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')
+    FindingCount = @($findings | Where-Object Rule -notin @('COVERAGE-GAP', 'CHECK-ERROR')).Count
+    GapCount = @($findings | Where-Object Rule -eq 'COVERAGE-GAP').Count
+    ErrorCount = @($findings | Where-Object Severity -eq 'Error').Count
+    Assessment = 'Leads only. No matches do not establish absence of compromise or patch compliance.'
+    Coverage = $coverage.ToArray(); Inventory = $inventory; Findings = $findings.ToArray()
+}
+$summary | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'report.json') -Encoding UTF8
+# CSV copies are neutralised against spreadsheet formulas; report.json keeps exact values.
+if ($findings.Count -gt 0) {
+    $findings | ConvertTo-NemesCsvSafeRecord |
+        Export-Csv -LiteralPath (Join-Path $OutputDirectory 'findings.csv') -NoTypeInformation -Encoding UTF8
+}
+$coverage | ConvertTo-NemesCsvSafeRecord |
+    Export-Csv -LiteralPath (Join-Path $OutputDirectory 'coverage.csv') -NoTypeInformation -Encoding UTF8
+Write-Host "`nHunt summary: $($summary.FindingCount) leads; $($summary.GapCount) coverage gaps; $($summary.ErrorCount) errors."
+Write-Host "Reports: $OutputDirectory"
+Write-Host $summary.Assessment
+if ($summary.ErrorCount -gt 0) { exit 2 }
+if ($summary.GapCount -gt 0) { exit 1 }
+exit 0

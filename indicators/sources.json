@@ -1,0 +1,19 @@
+[
+  {"id":"huntress","url":"https://www.huntress.com/blog/nemesiis-exploitation-iis-aspnet","reviewed":"2026-12-10","status":"Read; exploitation, compiler, file and credential-access observations"},
+  {"id":"huntress-csv","url":"https://raw.githubusercontent.com/huntresslabs/threat-intel/main/2026/2026-12/20261210_IoC_NemesIIS.csv","reviewed":"2026-12-10","status":"Read; curated subset only; malformed values and ambiguous domain excluded"},
+  {"id":"rapid7","url":"https://www.rapid7.com/blog/post/etr-nemesiis-cve-2026-142748-critical-unauthenticated-remote-code-execution-in-microsoft-net-framework/","reviewed":"2026-12-10","status":"Read; source IPs, machine-key access and Cobalt Strike; malformed IP excluded"},
+  {"id":"bitdefender","url":"https://www.bitdefender.com/en-us/blog/businessinsights/technical-advisory-nemesiis-rce-in-iis-and-aspnet-framework-cve-2026-142748","reviewed":"2026-12-10","status":"Read; ransomware attempts and post-exploitation behavior"},
+  {"id":"bitdefender-csv","url":"https://raw.githubusercontent.com/bitdefender/malware-ioc/master/2026_12-nemesiis-iocs.csv","reviewed":"2026-12-10","status":"Read; curated NemesIIS subset; SQL-only infrastructure excluded"},
+  {"id":"field-effect","url":"https://fieldeffect.com/blog/mass-exploitation-nemesiis-cve-2026-142748","reviewed":"2026-12-10","status":"Read through update 6; persistence, payloads, hashes; attempted/blocked deployment distinguished"},
+  {"id":"esentire","url":"https://www.esentire.com/security-advisories/nemesiis-exploited-following-disclosure-cve-2026-142748","reviewed":"2026-12-10","status":"Read; additional source addresses, scanner context and output-file patterns"},
+  {"id":"crowdstrike","url":"https://www.crowdstrike.com/en-us/blog/crowdstrike-responds-to-exploitation-nemesiis/","reviewed":"2026-12-10","status":"Read; key harvesting, in-memory activity and persistence risk"},
+  {"id":"unit42","url":"https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/","reviewed":"2026-12-10","status":"Read threat description and hunting guidance; TDGate and FinalNimAgent observations"},
+  {"id":"talos","url":"https://blog.talosintelligence.com/cve-2026-142748-nemesiis-exploitation/","reviewed":"2026-12-10","status":"Read; NemesIIS guidance only; separate IIS2Bleed indicators not imported"},
+  {"id":"tenable","url":"https://www.tenable.com/blog/cve-2026-142748-nemesiis-faq-remote-code-execution-in-microsoft-iis-asp-net-framework","reviewed":"2026-12-10","status":"Read FAQ; affected-runtime and remediation context"},
+  {"id":"elastic","url":"https://www.elastic.co/security-labs/threat-command/nemesiis-iis2bleed-detection","reviewed":"2026-12-10","status":"Read; request normalization and in-process blind spots; IIS2Bleed excluded"},
+  {"id":"microsoft-updates","url":"https://learn.microsoft.com/en-us/dotnet/framework/release-notes/2026/12-08-december-cumulative-update","reviewed":"2026-12-10","status":"Read; confirms CVE and OS-dependent .NET update matrix"},
+  {"id":"msrc","url":"https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748","reviewed":"2026-12-10","status":"JavaScript application shell retrieved; advisory body not independently read"},
+  {"id":"n-able","url":"https://www.n-able.com/blog/nemesiis-what-were-seeing-in-the-wild-what-we-did-and-are-doing-about-it","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"},
+  {"id":"watchtowr","url":"https://watchtowr.com/intelligence/nemesiis-microsoft-iis-remote-code-execution-cve-2026-142748/","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"},
+  {"id":"greynoise","url":"https://viz.greynoise.io/articles/9a21fe84-83f8-4a15-a4b1-30baa011bce6","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"}
+]

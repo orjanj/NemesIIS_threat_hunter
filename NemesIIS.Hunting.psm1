@@ -1,0 +1,235 @@
+#requires -Version 5.1
+Set-StrictMode -Version Latest
+
+function Import-NemesIndicators {
+    param([Parameter(Mandatory)][string]$Path)
+    $rows = @(Import-Csv -LiteralPath $Path -ErrorAction Stop)
+    if ($rows.Count -eq 0) { throw 'The indicator register is empty.' }
+    $seen = @{}
+    foreach ($row in $rows) {
+        foreach ($column in 'type', 'value', 'role', 'confidence', 'source_id', 'context') {
+            if (-not $row.PSObject.Properties[$column] -or [string]::IsNullOrWhiteSpace($row.$column)) {
+                throw "Missing indicator column/value: $column"
+            }
+        }
+        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'filename', 'filepath', 'task', 'registry_value', 'marker')) {
+            throw "Unsupported indicator type: $($row.type)"
+        }
+        if ($row.type -eq 'sha256' -and $row.value -notmatch '^[a-fA-F0-9]{64}$') {
+            throw "Invalid SHA-256: $($row.value)"
+        }
+        if ($row.type -eq 'ipv4') {
+            $address = $null
+            if ($row.value -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or
+                -not [System.Net.IPAddress]::TryParse($row.value, [ref]$address) -or
+                $address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
+                throw "Invalid IPv4: $($row.value)"
+            }
+        }
+        if ($row.confidence -notin @('correlation', 'scanner', 'reported-malicious', 'legitimate-binary')) {
+            throw "Invalid confidence: $($row.confidence)"
+        }
+        $key = "$($row.type):$($row.value)"
+        if ($seen.ContainsKey($key)) { throw "Duplicate indicator: $key" }
+        $seen[$key] = $true
+    }
+    return $rows
+}
+
+function ConvertFrom-NemesUrlEncoding {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    # Two passes cover common double encoding without unbounded expansion.
+    for ($i = 0; $i -lt 2; $i++) {
+        $decoded = [Uri]::UnescapeDataString($Text)
+        if ($decoded -eq $Text) { break }
+        $Text = $decoded
+    }
+    return $Text
+}
+
+function Find-NemesTextIndicator {
+    param([AllowEmptyString()][string]$Text, [object[]]$Indicators)
+    foreach ($ioc in $Indicators) {
+        $escaped = [regex]::Escape($ioc.value)
+        $pattern = switch ($ioc.type) {
+            'ipv4' { "(?<![0-9a-z_.])$escaped(?![0-9a-z_.])" }
+            'domain' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
+            'sha256' { "(?<![a-f0-9])$escaped(?![a-f0-9])" }
+            'filename' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
+            'filepath' { "(?<![a-z0-9_.\\-])$escaped(?![a-z0-9_.\\-])" }
+            'marker' { $escaped }
+            'url' {
+                if ($ioc.role -eq 'staging-prefix') { $escaped }
+                else { $escaped + '(?=$|[\s"''<>()\[\]{}])' }
+            }
+            default { $null }
+        }
+        if ($pattern -and [regex]::IsMatch($Text, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
+            $ioc
+        }
+    }
+}
+
+function Test-NemesRequest {
+    param([Parameter(Mandatory)][string]$Text)
+    $normalized = ConvertFrom-NemesUrlEncoding $Text
+    $traversal = $normalized -match '[/\\]\.{3,}[/\\]'
+    $winsxs = $normalized -match '(?i)windows[/\\]winsxs[/\\].*default\.aspx'
+    $quote = $normalized -match '[\u201c\u201d\uff02]'
+    $separator = $normalized -match '\u2028'
+    $vb = $normalized -match '(?i)(shared[\s_]+sub[\s_]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell)'
+    if (($traversal -or $winsxs) -and (($quote -and $separator) -or $vb)) {
+        'IIS-REQUEST-INJECTION'
+    }
+    elseif ($winsxs -or ($traversal -and ($quote -or $separator))) {
+        'IIS-REQUEST-PIVOT'
+    }
+}
+
+function Test-NemesProcess {
+    param([string]$Image, [string]$ParentImage, [AllowEmptyString()][string]$CommandLine)
+    $name = ($Image -split '[/\\]')[-1]
+    $parent = ($ParentImage -split '[/\\]')[-1]
+    if ($parent -ieq 'w3wp.exe') {
+        if ($name -ieq 'vbc.exe') { 'IIS-VB-COMPILER' }
+        elseif ($name -match '^(?i:cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|net|net1|netstat|route|tasklist|certutil|curl|findstr|reg|schtasks|wscript|cscript)\.exe$') {
+            'IIS-SUSPICIOUS-CHILD'
+        }
+    }
+    if ($CommandLine -match '(?i)(NEMESIIS[-_]|__NEMESIIS_DONE__|ENDNMSS|ARTEX-P5-)') {
+        'PROCESS-CAMPAIGN-MARKER'
+    }
+    if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys)') {
+        'PROCESS-KEY-DISCOVERY'
+    }
+    if ($Image -match '(?i)[/\\]temp[/\\]svchost\.exe$' -and $CommandLine -match '(?i)--(bypass|nosb)\b') {
+        'PROCESS-TEMP-TDGATE-PIVOT'
+    }
+}
+
+function ConvertFrom-NemesEventXml {
+    param([Parameter(Mandatory)][string]$Xml)
+    $settings = [System.Xml.XmlReaderSettings]::new()
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+    $text = [System.IO.StringReader]::new($Xml)
+    $reader = [System.Xml.XmlReader]::Create($text, $settings)
+    try {
+        $document = [System.Xml.XmlDocument]::new()
+        $document.XmlResolver = $null
+        $document.Load($reader)
+    }
+    finally {
+        $reader.Dispose()
+        $text.Dispose()
+    }
+    $data = @{}
+    foreach ($node in $document.SelectNodes("/*[local-name()='Event']/*[local-name()='EventData']/*[local-name()='Data']")) {
+        $data[$node.GetAttribute('Name')] = $node.InnerText
+    }
+    return $data
+}
+
+function Read-NemesW3CLog {
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][datetime]$SinceUtc,
+        [Parameter(Mandatory)][datetime]$UntilUtc,
+        [object[]]$Indicators
+    )
+    $fields = @()
+    $unknownTime = $false
+    $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+    $reader = $null
+    try {
+        $reader = [System.IO.StreamReader]::new($stream)
+        $number = 0
+        while ($null -ne ($line = $reader.ReadLine())) {
+            $number++
+            if ($line.StartsWith('#Fields:')) {
+                $fields = @($line.Substring(8).Trim() -split '\s+')
+                continue
+            }
+            if ($line.StartsWith('#') -or [string]::IsNullOrWhiteSpace($line)) { continue }
+            $values = @($line.Trim() -split '\s+')
+            $row = @{}
+            if ($fields.Count -eq $values.Count) {
+                for ($i = 0; $i -lt $fields.Count; $i++) { $row[$fields[$i]] = $values[$i] }
+            }
+            $time = [datetime]::MinValue
+            $dated = $row.ContainsKey('date') -and $row.ContainsKey('time') -and
+                [datetime]::TryParseExact("$($row['date']) $($row['time'])", 'yyyy-MM-dd HH:mm:ss',
+                    [cultureinfo]::InvariantCulture,
+                    [System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal,
+                    [ref]$time)
+            if ($dated -and ($time -lt $SinceUtc -or $time -gt $UntilUtc)) { continue }
+            if (-not $dated) { $unknownTime = $true }
+            $request = $line
+            if ($row.ContainsKey('cs-uri-stem')) {
+                $request = "$($row['cs-uri-stem'])?$($row['cs-uri-query'])"
+            }
+            foreach ($rule in @(Test-NemesRequest $request)) {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = ''; SourceId = 'huntress;esentire;elastic'
+                }
+            }
+            foreach ($ioc in @(Find-NemesTextIndicator -Text (ConvertFrom-NemesUrlEncoding $line) -Indicators $Indicators)) {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-REPORTED-INDICATOR'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = $ioc.value; SourceId = $ioc.source_id
+                }
+            }
+        }
+    }
+    finally {
+        if ($reader) { $reader.Dispose() }
+        else { $stream.Dispose() }
+    }
+    if ($unknownTime) {
+        [pscustomobject]@{ Kind = 'Gap'; Evidence = 'Some rows lack a valid W3C date/time or field layout; undated matches were retained outside the requested time filter.' }
+    }
+}
+
+function Get-NemesFileRule {
+    param([Parameter(Mandatory)][System.IO.FileInfo]$File, [bool]$WebRoot, [datetime]$SinceUtc, [object[]]$Indicators)
+    foreach ($ioc in $Indicators) {
+        if (($ioc.type -eq 'filename' -and $File.Name -ieq $ioc.value) -or
+            ($ioc.type -eq 'filepath' -and $File.FullName -ieq $ioc.value)) {
+            [pscustomobject]@{ Rule = 'FILE-REPORTED-NAME'; Indicator = $ioc.value; SourceId = $ioc.source_id }
+        }
+    }
+    if ($File.Name -match '^(?i:o_[a-z0-9]{6}\.txt|nmx_[a-f0-9]{8}\.txt|n\d{7,8}\.txt|KB\d+\.tmp|s\.b64)$') {
+        [pscustomobject]@{ Rule = 'FILE-OUTPUT-PIVOT'; Indicator = $File.Name; SourceId = 'huntress;esentire;field-effect' }
+    }
+    if ($WebRoot -and $File.Extension -match '^(?i:\.aspx|\.ashx|\.asmx|\.config)$' -and
+        ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
+        [pscustomobject]@{ Rule = 'FILE-RECENT-WEB'; Indicator = ''; SourceId = 'field-effect' }
+    }
+}
+
+function ConvertTo-NemesCsvSafeValue {
+    param([AllowNull()][object]$Value)
+    if ($null -eq $Value) { return '' }
+    $text = [string]$Value
+    # Leading characters that spreadsheet applications may evaluate as formulas or DDE.
+    if ($text -match '^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]') { return "'" + $text }
+    return $text
+}
+
+function ConvertTo-NemesCsvSafeRecord {
+    param([Parameter(ValueFromPipeline)][object]$InputObject)
+    process {
+        $row = [ordered]@{}
+        foreach ($property in $InputObject.PSObject.Properties) {
+            $row[$property.Name] = ConvertTo-NemesCsvSafeValue $property.Value
+        }
+        [pscustomobject]$row
+    }
+}
+
+Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
+    Test-NemesRequest, Test-NemesProcess, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
+    ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord

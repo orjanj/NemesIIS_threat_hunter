@@ -1,0 +1,11 @@
+index=YOUR_WINDOWS_INDEX earliest="12/08/2026:00:00:00" latest=now
+    ((sourcetype="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1)
+    OR (sourcetype="XmlWinEventLog:Security" EventCode=4688))
+| eval image=coalesce(Image,NewProcessName), parent=coalesce(ParentImage,ParentProcessName),
+    command=coalesce(CommandLine,Process_Command_Line,"")
+| where (match(parent,"(?i)\\\\w3wp[.]exe$")
+    AND match(image,"(?i)\\\\(vbc|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|net|net1|netstat|route|tasklist|certutil|curl|findstr|reg|schtasks|wscript|cscript)[.]exe$"))
+    OR match(command,"(?i)NEMESIIS|ENDNMSS|ARTEX-P5-|AutoGenKeys")
+    OR (match(command,"(?i)findstr") AND match(command,"(?i)machineKey"))
+| table _time host user image parent command
+| sort 0 _time

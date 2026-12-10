@@ -1,0 +1,181 @@
+# NemesIIS Threat Hunt Helper
+
+> [!WARNING]
+> This script is provided for defensive security operations and incident response. Test it in your environment before relying on it operationally.
+
+Local, non-remediating **PowerShell** hunting for **CVE-2026-142748 (NemesIIS)** on Windows servers running classic ASP.NET on .NET Framework under IIS, plus source-attributed indicators and SIEM searches.
+
+Public reporting reviewed: **10 December 2026**. This is a point-in-time defensive tool, not a vulnerability scanner or a compromise verdict.
+
+## Quick start
+
+Copy this repository's script, module and `indicators` directory to an administrator-only directory on the server (see [Secure placement](#secure-placement)). Open **64-bit Windows PowerShell 5.1 or PowerShell 7** as administrator, following your organization's script-signing/execution policy.
+
+```powershell
+# Local live hunt. Creates a new report directory; makes no remediation changes.
+.\Invoke-NemesIISHunt.ps1
+
+# Add hashes of all files enumerated in the selected roots, irrespective of age.
+# This increases disk I/O and may trigger on-access antivirus scanning.
+.\Invoke-NemesIISHunt.ps1 -HashFiles -OutputDirectory 'D:\IR\NemesIIS-001'
+
+# Include non-default logs, application/virtual-directory roots and app-pool temp.
+.\Invoke-NemesIISHunt.ps1 `
+    -Since '2026-12-08T00:00:00Z' `
+    -IisLogPath 'D:\IISLogs' `
+    -WebRoot 'D:\Sites\CustomerPortal' `
+    -ArtifactPath 'C:\Users\PoolAccount\AppData\Local\Temp','D:\CollectedArtifacts' `
+    -HashFiles -OutputDirectory 'D:\IR\NemesIIS-002'
+
+# List indicators without running live checks or creating reports.
+.\Invoke-NemesIISHunt.ps1 -ShowIndicators
+```
+
+Only run on systems you are authorized to investigate. Prefer forensic acquisition and offline analysis when preservation takes priority over live triage. The live script is **not an offline forensic-image analyzer**.
+
+### Secure placement
+
+The server may already be compromised, and the script runs elevated. Before importing its module, the script refuses to run if any principal other than Administrators, SYSTEM, TrustedInstaller or the current user can modify the tool files or directories, or can rename or replace any parent directory. The same check covers the report parent directory. Running from UNC shares, mapped network drives, removable drives or paths containing links/junctions is refused.
+
+Prepare a local administrator-only directory, then copy the tool into it:
+
+```powershell
+$tool = 'C:\NemesIIS-Hunt'
+New-Item -ItemType Directory -Path $tool | Out-Null
+icacls $tool /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F'
+# Copy Invoke-NemesIISHunt.ps1, NemesIIS.Hunting.psm1 and indicators\iocs.csv into $tool.
+```
+
+Parent directories matter too. A directory created directly under `C:\` inherits *Authenticated Users: Modify*, so a deeper path such as `C:\IR\NemesIIS` is refused unless `C:\IR` is locked down as well. The same applies to a custom `-OutputDirectory` parent such as `D:\IR`. The current user is trusted, so the script also refuses to run when the tool directory is owned by a different administrator account. In that case, have the owning account run it or reassign ownership to Administrators.
+
+Avoid `C:\Windows\Temp`, `C:\ProgramData`, `C:\Users\Public`, web roots and shared folders. A refusal message lists each offending owner or access rule. Correct the permissions rather than weakening the check; there is deliberately no bypass switch.
+
+## Repository contents
+
+| File | Purpose |
+| --- | --- |
+| [Invoke-NemesIISHunt.ps1](./Invoke-NemesIISHunt.ps1) | Local Windows live collector, findings and coverage reports |
+| [NemesIIS.Hunting.psm1](./NemesIIS.Hunting.psm1) | Indicator validation, log parsing and hunting predicates |
+| [indicators/iocs.csv](./indicators/iocs.csv) | Refanged, typed indicators for tool and SIEM use |
+| [indicators/sources.json](./indicators/sources.json) | Source URLs, review date and retrieval limitations |
+| [IOCS.md](./IOCS.md) | Indicator interpretation, behavioral pivots and exclusions |
+| [siem/](./siem/README.md) | Defender XDR, Sentinel, Splunk and Elastic queries |
+| [tests/Run-Tests.ps1](./tests/Run-Tests.ps1) | Dependency-free synthetic regression tests |
+| [CHANGELOG.md](./CHANGELOG.md) | Version history |
+
+The supplied example directory is an untouched, ignored reference template. It is not part of this tool's indicator set, imports or runtime dependencies.
+
+## Scope and safety
+
+- **A finding is an investigation lead**, not proof of exploitation or malicious intent.
+- **No findings do not establish that a server is clean.** In-process payloads, stolen keys, deleted artifacts, missing logs and rotated infrastructure can evade these checks.
+- The tool never sends exploit/test HTTP requests, resolves indicator domains, downloads payloads, patches, rotates keys, changes auditing, adds exclusions, mounts registry hives, kills processes, or restarts services.
+- It reads local state and writes only its new report directory, which it restricts to Administrators, SYSTEM and the current user. Live execution still changes volatile state and can affect filesystem access metadata, PowerShell logs and antivirus telemetry.
+- Every directory is validated before it is opened. UNC, device, relative and unexpanded paths, non-fixed drives and any path component that is a link, junction or mount point are reported as coverage gaps and never accessed. This prevents planted IIS configuration from steering the elevated session to an attacker-controlled SMB share and leaking its credentials.
+- It does not declare patch compliance. Installed .NET versions, `Get-HotFix` output, HTTP errors or newer application targets are not proof that the applicable fix is effective.
+- It does not inspect memory, decrypt traffic, enumerate every persistence technique, extract machine keys, read credential values from application configuration, or recover deleted evidence.
+- It is scoped to NemesIIS. Separate vulnerabilities are not treated as equivalent, and their indicators are not imported.
+- Code and documentation are English. No external PowerShell modules are required.
+
+## What it checks
+
+| Section | Checks and caveats |
+| --- | --- |
+| Host/IIS inventory | OS, boot time, installed hotfixes, application pools and global module names/paths. Discovers local application and virtual-directory physical paths and configured W3C log directories from local `applicationHost.config`. Does not evaluate effective inherited site configuration, shared IIS configuration or module legitimacy. |
+| Current processes | Suspicious **direct** children of `w3wp.exe`, VB compiler, campaign markers, key-discovery commands and temp-path TDGate pivots. Parent creation time guards against obvious PID reuse. This is not a historical descendant graph. |
+| Current TCP connections | Exact remote-IP matches, including owner PID and remote port. No historical network/UDP inspection or DNS lookup. |
+| Security log | 4688 process creation; 4663 access to WinSxS `default.aspx` by `w3wp.exe`. 4663 is an access pivot, not proof of code execution or necessarily ReadData access; inspect `AccessMask`. |
+| Sysmon | Event 1 processes; indicator matches in events 3, 11 and 22 for network, file and DNS telemetry. Requires appropriate pre-existing Sysmon rules. |
+| PowerShell | Indicator matches and selected key-discovery pivots in 4104 script blocks, in Windows PowerShell and PowerShell Core channels. Fragmented script blocks are not reassembled; encoded commands are not executed or decoded. |
+| IIS W3C logs | Field-header-aware streaming, UTC event filtering, up to two URL-decoding passes, combined Unicode/VB/traversal patterns and reported indicators. HTTP 200 is **not** required. Undated matching rows are retained and explicitly marked as a coverage gap. |
+| Files | Reported names/paths, output-file pivots, recently created/modified `.aspx`, `.ashx`, `.asmx`, `.config` under selected web roots. Optional SHA-256 across **all** enumerated files below size limits, not just recent files. |
+| Persistence | Reported task names and indicators in task actions; service paths; `WinComponent` Run values and indicators in HKLM and loaded user hives; all-users Startup directory; reported Defender exclusion. Task, registry and service name matches alone are low-specificity. |
+
+Default recursive file roots are discovered/supplied web roots, Windows Temp, the reported ProgramData miner directory, Public profile and all-users Startup. Exact source-reported file paths are checked separately even outside those roots. Missing paths are reported rather than silently treated as inspected.
+
+**Supply additional locations explicitly:** custom app-pool profile temp directories, other volumes, additional startup paths, and Temporary ASP.NET Files. To hash the latter, for example:
+
+```powershell
+.\Invoke-NemesIISHunt.ps1 -HashFiles -ArtifactPath `
+    'C:\Windows\Microsoft.NET\Framework\v4.0.30319\Temporary ASP.NET Files',`
+    'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files'
+```
+
+Reported paths in the CSV retain the publishers' `C:` locations; they are not silently rewritten to the host's system drive. Use explicit roots on other drive layouts.
+
+## Parameters and resource limits
+
+| Parameter | Default / behavior |
+| --- | --- |
+| `-Since` | `2026-12-08T00:00:00Z`; use `Z` or an explicit timezone offset for reproducibility |
+| `-Until` | Invocation time; must follow Since |
+| `-IisLogPath` | Additional W3C **directories**, recursively searched for `.log`; not individual files |
+| `-WebRoot` | Additional local web-root directories; all discovered local virtual directories are included |
+| `-ArtifactPath` | Additional directories to enumerate and optionally hash |
+| `-HashFiles` | Opt-in SHA-256; can be expensive on production servers |
+| `-MaxEventsPerLog` | 100,000 matching events per channel; newest first; truncation reported |
+| `-MaxFilesPerRoot` | 100,000 files per root; overlap can produce repeated findings |
+| `-MaxHashMB` | 100 MiB per file; oversized files produce coverage gaps when hashing |
+| `-MaxLogMB` | 1,024 MiB per log; oversized logs are skipped with a coverage gap |
+| `-OutputDirectory` | Default: new unique subdirectory below the tool's `reports` directory. A custom path must be new, and its parent must already exist and pass the secure-placement check |
+| `-ShowIndicators` | List the validated register only; also works in PowerShell on Linux |
+
+Since/Until apply to **event and IIS log timestamps**. Process, network, registry, service, task and exclusion checks are current snapshots, even if a historical Until is supplied. Recent-web checks compare creation/modification timestamps with Since, with no historical snapshot implied. File timestamps can be forged; known-name/path checks and optional hashes do not depend on age.
+
+Enumeration excludes reparse points, does not unpack archives and does not search arbitrary file content. Only W3C `.log` files are parsed; HTTPERR, WAF, proxy logs, EVTX exports, gzip and ZIP require separate tooling or SIEM searches. Non-local, unresolved or linked web roots and log directories, including any supplied as parameters, are not traversed. Collect evidence on network shares separately with appropriate credentials. Finding evidence is capped at 8,192 characters per finding; longer values are marked as truncated.
+
+Active W3C logs are opened with read/write/delete sharing so collection does not require stopping IIS. Files and telemetry can change during collection; the report is not an atomic forensic snapshot.
+
+## Reports and exit codes
+
+The console shows findings and a final count of leads, gaps and errors. The report directory contains:
+
+- `report.json`: version, host, UTC window, indicator-register hash, inventory, full findings and section coverage.
+- `coverage.csv`: each section's `Complete` or `Partial` status and examined count.
+- `findings.csv`: full findings when there are leads, gaps or errors; omitted when there are none.
+
+Each finding has `Severity`, `Rule`, `Section`, `TimeUtc` (when available), `Location`, `Indicator`, `SourceId`, and `Evidence`. Resolve semicolon-separated source IDs against [sources.json](./indicators/sources.json). `High` is used for reported-malicious file-hash matches; generic behavior, scanners, legitimate signed binaries and other correlations remain warnings.
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | No recorded coverage gaps/errors; **not** a clean-host verdict and not dependent on finding count |
+| `1` | Partial coverage or fatal preflight/runtime failure reported by PowerShell |
+| `2` | One or more collected section errors; report still written if possible |
+
+Missing channels, unreadable directories, file limits and unrequested hashes appear as coverage gaps. Event channels are marked partial even when readable because the script cannot retrospectively establish that all required auditing and filtering existed. **Exit 1 is therefore expected on normal live runs.** Read the reports rather than treating nonzero as an infection verdict.
+
+Inventory failures are isolated at section boundaries. A failure in a section can prevent the remaining checks **within that section** from running; it does not prevent later sections. Fatal startup or report-write failures are explicit PowerShell errors and may leave no final report.
+
+### Sensitive evidence
+
+Reports can contain URLs, usernames, command lines, script blocks and accidentally logged secrets. By default they stay inside the administrator-only tool directory; move them only to an access-controlled incident location, never to a shared web root or public repository. The tool does not redact command-line evidence. Treat CSV/JSON contents as untrusted data and do not execute captured commands. In the CSV files, any value beginning with `=`, `+`, `-`, `@`, a tab, a line break or their fullwidth forms is prefixed with `'` to prevent spreadsheet formula evaluation. `report.json` keeps the original values. Reports are ignored by Git only at the default location.
+
+## Investigation workflow
+
+1. Establish authorization, preserve relevant evidence, and record system time and log retention.
+2. Run the lightweight hunt first; review coverage gaps. Add custom roots and bounded hashes as operationally appropriate.
+3. Pivot from suspicious IIS requests to the same worker's endpoint events. Normal ASP.NET compilation can launch `vbc.exe`; compiler invocation alone is not proof. Reported paired compiler executions are useful correlation, but this tool does not count temporal pairs.
+4. Hunt for direct children **and descendants** in EDR, key discovery, unexpected network activity, altered application files and persistence. In-process execution can produce no child process.
+5. Apply the applicable **.NET Framework security update** and restart as Microsoft directs. Use the actual Windows/.NET combination and current supersedence information, not a universal KB or version threshold.
+6. Where exploitation is suspected or confirmed, contain and investigate. After containment and patching, coordinate rotation of explicit and auto-generated ASP.NET machine keys, exposed credentials and application secrets; invalidate sessions and update web-farm members consistently. Patching alone does not revoke stolen keys.
+7. Escalate confirmed unauthorized execution/persistence to incident response and recover/rebuild from a known-good state as appropriate.
+
+Microsoft's [December .NET update matrix](https://learn.microsoft.com/en-us/dotnet/framework/release-notes/2026/12-08-december-cumulative-update) was readable during this review. The [MSRC advisory](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748) returned a JavaScript shell to automated retrieval; consult it interactively for current authoritative applicability.
+
+## SIEM use
+
+Import [indicators/iocs.csv](./indicators/iocs.csv) as a lookup/watchlist while preserving `type`, `role`, `confidence`, `source_id` and `context`. Values are refanged for exact searches, **not an instruction to connect to them**. Never turn all rows into a blocklist.
+
+See [SIEM instructions](./siem/README.md) for executable query files, field mappings, telemetry requirements, hash hunting and false-positive guidance.
+
+## Validation and support status
+
+```powershell
+.\tests\Run-Tests.ps1
+```
+
+Tests use only benign synthetic strings/files and require no Pester installation. They cover parsing, malformed indicator rejection, provenance IDs, token boundaries, Unicode/URL normalization, process relationships, W3C field changes/time windows/error responses, undated evidence and file pivots. They also cover path rejection, ACL evaluation, CSV formula neutralization and DTD rejection. On Windows they additionally verify junction rejection and that the script runs from an administrator-only copy but refuses an Everyone-writable one.
+
+The pure hunting/parser tests have been executed with PowerShell 7 on Linux. **Windows live collection, the Windows-only tests and Windows PowerShell 5.1 have not been executed in this development environment**; the CI workflow runs them on Windows. Test on a representative non-production Windows server before operational deployment. SIEM queries are schema-specific starting points and have not been executed against a live SIEM tenant.
+
+See [source status](./indicators/sources.json) and [version history](./CHANGELOG.md) before relying on coverage. Source pages and infrastructure can change; there is no runtime threat-feed download or automatic update.
