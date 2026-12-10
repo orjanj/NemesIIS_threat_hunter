@@ -9,10 +9,17 @@ W3CIISLog
 | extend Traversal = Request matches regex @"[/\\]\.{3,}[/\\]",
     WinSxS = Request contains "windows/winsxs/" and Request contains "default.aspx",
     Delimiters = Request matches regex @"[\x{201c}\x{201d}\x{ff02}]" and Request contains "\u2028",
-    VBCode = Request matches regex @"shared[\s_]+sub[\s_]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell"
+    VBCode = Request matches regex @"shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell",
+    Cookieless = Request matches regex @"/\([a-z]\([^)]*\)\)/",
+    StaleQuery = Request matches regex @"[/\\]\.\.\?",
+    ExploitClient = tolower(csUserAgent) has_any ("nemesiis-cve-2026-142748-poc", "nemesiis-auditor/1.0")
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
-| extend HuntReason = iff((Traversal or WinSxS) and (Delimiters or VBCode),
-    "Attempted source injection; execution unconfirmed", "WinSxS path pivot only")
+    or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient
+| extend HuntReason = case(
+    (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
+    ExploitClient, "Reported exploit-client User-Agent; authorized testing can match",
+    WinSxS, "WinSxS path pivot only",
+    "Cookieless-session rewrite shape; probing or partial chain")
 | project TimeGenerated, Computer, cIP, csMethod, csUriStem, csUriQuery,
     scStatus, csUserAgent, HuntReason
 | order by TimeGenerated asc

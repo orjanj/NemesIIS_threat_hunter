@@ -10,7 +10,7 @@ CSV columns:
 
 | Column | Meaning |
 | --- | --- |
-| `type` | `ipv4`, `domain`, `url`, `sha256`, `filename`, `filepath`, `task`, `registry_value`, `marker` |
+| `type` | `ipv4`, `domain`, `url`, `sha256`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent` |
 | `value` | Literal refanged value, not a regular expression |
 | `role` | Publisher-reported role or correlation purpose |
 | `confidence` | Interpretation category below, not a numerical certainty score |
@@ -55,18 +55,33 @@ Shared services need narrow matching:
 - Source IPs can be reassigned, shared or associated with authorized research. Correlate inbound requests and endpoint execution; a source-IP match is not a compromise verdict.
 - Do not infer subnets or add addresses by correcting a suspected typo.
 
+## Exploit-source honeypot observations
+
+Added 2026-12-10 from honeypot and MDR reporting. All are **correlation** sources for inbound request logs, not blocklist entries or compromise verdicts. Previdian reports that the payloads it captured only returned proof-of-execution markers, with no operating-system commands or malware downloads.
+
+| Values | Source and caveat |
+| --- | --- |
+| `192.236.152.52`, `23.95.230.28`, `188.253.112.109`, `47.103.211.180`, `69.48.229.121`, `69.8.136.156`, `92.118.204.235`, `146.0.236.50`, `43.167.217.64`, `146.70.14.25` | Previdian primary report: 10 of 16 observed honeypot source addresses, 9 December |
+| `110.235.49.92`, `138.19.117.245`, `89.117.1.18`, `153.56.255.240` | Attributed to Defused Cyber SharePoint/Exchange honeypots **via RedEye only**. Defused's own publication was not located, so these have weaker provenance |
+| `209.126.125.36` | Coralogix/Snowbit exploit source. Coralogix's other seven addresses were already in the register from Rapid7/eSentire |
+
+Exploit-client User-Agents (Previdian): `nemesiis-cve-2026-142748-poc` (the public PoC client, also listed by Coralogix) and the substring `Nemesiis-Auditor/1.0`. Previdian also lists the `X-Marker` header name and the `hackedhacked` value as proof-of-execution markers. They can appear in the request payload or the response. Authorized vulnerability testing with the same public tools produces identical matches.
+
+An unverified secondary report circulated these four Defused addresses with a Twitter mirror as its only citation; that mirror contained no IP addresses. The register cites the RedEye article instead, which was the only located text containing them.
+
 ## Request-layer behaviors
 
-Sources: Huntress, eSentire, Elastic, Unit 42.
+Sources: Huntress, eSentire, Elastic, Unit 42, Corelight, Coralogix.
 
 - Multi-dot path segments such as `/.../`, often with long padding.
 - WinSxS ASP.NET WebAdmin `default.aspx` paths.
 - URL-encoded U+201C/U+201D quotation marks (`%E2%80%9C`, `%E2%80%9D`), fullwidth U+FF02 (`%EF%BC%82`) and U+2028 line separator (`%E2%80%A8`).
 - VB directive/initializer fragments such as `Shared Sub New`, `#Const`, `HttpContext.Current` or `WScript.Shell`, in an abnormal request path.
-- Cookieless-session forms and repeated path guesses can corroborate an alert, but are not standalone rules in this helper.
+- Cookieless-session tokens such as `/(X(A))/` combined with a `..` segment directly before `?` (Corelight's stale-query-pointer shape), a line separator, Unicode quote or VB code. These are reported as a separate, lower-specificity `IIS-REQUEST-COOKIELESS` rule because the shape also covers probing and source-code disclosure, not only the full RCE chain.
+- Many attempts are rejected by HTTP.sys and only appear in `HTTPERR` logs (Coralogix).
 - Campaign markers and retrieval of temporary output files may occur in request paths or process telemetry.
 
-The PowerShell request predicate combines traversal/WinSxS with delimiter or VB-code evidence. A WinSxS target without those features is returned as a lower-specificity pivot. It decodes percent encoding twice, case-insensitively matches predicates, and does not apply status-code or latency thresholds. It is not a full implementation of a vendor WAF or Elastic detection rule.
+The PowerShell request predicate combines traversal/WinSxS with delimiter or VB-code evidence. A WinSxS target without those features is returned as a lower-specificity pivot. Cookieless shapes are reported only when no stronger rule matched. It decodes percent encoding twice, case-insensitively matches predicates, and does not apply status-code or latency thresholds. It is not a full implementation of a vendor WAF, Corelight or Elastic detection rule.
 
 Log truncation, alternate encodings, different target files and payload variants can evade this predicate. Raw log lines are retained in findings; normalized text is used only for matching.
 
@@ -83,6 +98,8 @@ Sources: Huntress, Rapid7, CrowdStrike, Field Effect, eSentire.
 | `w3wp.exe` accesses WinSxS `default.aspx` in Security 4663 | Requires file-system auditing and a pre-existing SACL for the desired access. File access is not proof of execution. |
 | PowerShell script blocks reference payload infrastructure or key discovery | 4104 must already have been enabled; logging is not retroactive and blocks may be fragmented. |
 | New web pages/handlers/configuration in actual web roots | Check all applications and virtual directories, not only the default site. Legitimate deployments produce false positives; timestamps may be forged. |
+| Application event 1309 with *Cannot use a leading .. to exit above the top directory* | Coralogix: injected code runs before ASP.NET throws this error, so a hit does not mean the attempt failed. Treat as potential compromise. |
+| New `App_Web_*.dll` or `.vb` files in Temporary ASP.NET Files | Coralogix: in-process exploitation leaves compilation artifacts even without child processes. Normal first-request compilation also creates them. |
 
 Security 4688 needs process-creation auditing, and its command line needs the separate command-line inclusion policy. Sysmon must have captured the relevant event types before the incident. Lack of those logs cannot be repaired by running the script later.
 
@@ -104,7 +121,8 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 - **No template campaign indicators were copied.** Only source domains and the general defensive workflow informed research.
 - **No separate IIS2Bleed indicators.** Some sources discuss both vulnerabilities, but this register does not merge them.
 - **No guessed repairs:** Rapid7's malformed `38.91.107.[.]112` is not normalized by deleting the extra dot. The valid `38.91.107.112` row is independently sourced to eSentire.
-- Rapid7 lists `67.220.7.79`; eSentire lists `67.220.72.79`. Both literal values are preserved separately with source context; neither is silently substituted.
+- Rapid7 lists `67.220.7.79`; eSentire lists `67.220.72.79`. Both literal values are preserved separately with source context; neither is silently substituted. Coralogix's independent list also contains `67.220.72.79`, which supports eSentire's value, but `67.220.7.79` is retained because it is still printed by Rapid7.
+- Generic proof-of-execution strings such as `NEMESIIS` and `RCE:` are not added as standalone markers; the more specific campaign markers already in the register cover them with fewer false positives.
 - The Huntress CSV includes `watchtowr[.]com` without a role explaining its inclusion. It is **excluded** from detection indicators, not labeled malicious.
 - Truncated/path-pattern rows such as Huntress's `C:\Windows\TEMP\o_[6` are not treated as exact file paths. Documented patterns are implemented separately.
 - Bitdefender's `38.33.129.162` and `38.33.135.99` infrastructure was observed on SQL Servers **without IIS**. It is excluded from this NemesIIS-focused register.
@@ -124,3 +142,5 @@ Additional reporting located using domains represented in the reference template
 This review did not establish new primary NemesIIS IoCs from every domain in the template. Search-result summaries were used for discovery only, not as sole evidence for indicator rows.
 
 To update: read the primary report, validate literal value/type, distinguish observed from blocked/attempted delivery, retain shared-service/scanner cautions, add a resolvable source ID, run the tests and record the review in the changelog.
+
+A second review on 2026-12-10 checked an external summary report and its listed sources. It added Previdian, RedEye and Coralogix indicators and Corelight/Coralogix behaviors. Cycode returned HTTP 403, and the CSA and Cal OES PDFs were not text-extractable, so no indicators are attributed to them.

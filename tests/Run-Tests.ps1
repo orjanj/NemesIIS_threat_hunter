@@ -26,9 +26,12 @@ try {
         Assert-True (@($errors).Count -eq 0) "PowerShell parsing: $path ($errors)"
     }
     $iocs = @(Import-NemesIndicators (Join-Path $root 'indicators/iocs.csv'))
-    $sources = @(Get-Content -Raw (Join-Path $root 'indicators/sources.json') | ConvertFrom-Json)
+    # Windows PowerShell 5.1 emits a JSON array as one pipeline object; ForEach-Object unrolls it on all versions.
+    $sources = @(Get-Content -Raw (Join-Path $root 'indicators/sources.json') | ConvertFrom-Json | ForEach-Object { $_ })
+    Assert-True ($sources.Count -gt 1 -and $null -ne $sources[0].PSObject.Properties['id']) 'Source register parsed as individual entries'
+    $sourceIds = @($sources | ForEach-Object { $_.id })
     foreach ($ioc in $iocs) {
-        Assert-True ($ioc.source_id -in $sources.id) "Resolvable provenance for $($ioc.value)"
+        Assert-True ($ioc.source_id -in $sourceIds) "Resolvable provenance for $($ioc.value)"
     }
     $invalid = Join-Path $temporary 'invalid.csv'
     @'
@@ -58,6 +61,13 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True (@(Test-NemesRequest '/Windows/WinSxS/component/default.aspx') -contains 'IIS-REQUEST-PIVOT') 'WinSxS target is only a pivot'
     Assert-True (@(Test-NemesRequest '/default.aspx?search=hello').Count -eq 0) 'Ordinary page is not suspicious'
     Assert-True (@(Test-NemesRequest '/images/.../test.png').Count -eq 0) 'Traversal alone is not enough'
+    Assert-True (@(Test-NemesRequest '/(X(A))/a/..?q=1') -contains 'IIS-REQUEST-COOKIELESS') 'Cookieless token with stale-query shape'
+    Assert-True (@(Test-NemesRequest '/(X(A))/x%E2%80%A8y') -contains 'IIS-REQUEST-COOKIELESS') 'Cookieless token with encoded line separator'
+    Assert-True (@(Test-NemesRequest '/(S(abc))/default.aspx').Count -eq 0) 'Ordinary cookieless session URL is not suspicious'
+    $fullChain = @(Test-NemesRequest '/(X(A))/:%E2%80%9D,1)%E2%80%A8Shared+Sub+New/.../Windows/WinSxS/c/default.aspx')
+    Assert-True ($fullChain.Count -eq 1 -and $fullChain[0] -eq 'IIS-REQUEST-INJECTION') 'Full chain reports injection only, not cookieless duplicate'
+    Assert-True (@(Find-NemesTextIndicator 'GET /x 200 nemesiis-cve-2026-142748-poc' $iocs | Where-Object type -eq 'user_agent').Count -eq 1) 'PoC User-Agent'
+    Assert-True (@(Find-NemesTextIndicator 'Mozilla/5.0+(compatible;+NEMESIIS-AUDITOR/1.0)' $iocs | Where-Object type -eq 'user_agent').Count -eq 1) 'User-Agent substring, case-insensitive'
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\cmd.exe' 'C:\Windows\System32\inetsrv\W3WP.EXE' '') -contains 'IIS-SUSPICIOUS-CHILD') 'Case-insensitive parent relationship without command-line logging'
     Assert-True (@(Test-NemesProcess 'whoami.exe' 'w3wp.exe' 'whoami') -contains 'IIS-SUSPICIOUS-CHILD') 'Direct discovery child without cmd'
     Assert-True (@(Test-NemesProcess 'vbc.exe' 'w3wp.exe' '') -contains 'IIS-VB-COMPILER') 'VB compiler is a low-specificity lead'
@@ -66,6 +76,8 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
     $data = ConvertFrom-NemesEventXml '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData><Data Name="NewProcessName">C:\Windows\cmd.exe</Data><Data Name="CommandLine">a&amp;b</Data><Data Name="ParentProcessName">w3wp.exe</Data></EventData></Event>'
     Assert-True ($data['CommandLine'] -eq 'a&b' -and $data['ParentProcessName'] -eq 'w3wp.exe') 'Event XML names and escaped command lines'
+    $data = ConvertFrom-NemesEventXml '<Event><EventData><Data>3005</Data><Data>Cannot use a leading .. to exit above the top directory.</Data></EventData></Event>'
+    Assert-True ($data['Data0'] -eq '3005' -and $data['Data1'] -like '*leading ..*') 'Unnamed positional event data is preserved'
     $log = Join-Path $temporary 'iis.log'
     @(
         '#Fields: time date sc-status cs-uri-stem c-ip cs-uri-query'
@@ -91,6 +103,21 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     $hits = @(Read-NemesW3CLog $log $since $until $iocs)
     Assert-True (@($hits | Where-Object Kind -eq 'Finding').Count -eq 1) 'Keep undated evidence'
     Assert-True (@($hits | Where-Object Kind -eq 'Gap').Count -eq 1) 'Explicit gap for missing W3C header'
+    @(
+        '#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri sc-status s-siteid s-reason s-queuename'
+        "2026-12-09 03:00:00 192.0.2.9 50000 192.0.2.1 443 HTTP/1.1 GET $encoded 400 - BadRequest -"
+        '2026-12-09 03:00:01 192.0.2.9 50001 192.0.2.1 443 HTTP/1.1 GET /ok 400 - BadRequest -'
+    ) | Set-Content $log -Encoding UTF8
+    $hits = @(Read-NemesW3CLog $log $since $until $iocs)
+    Assert-True ($hits.Count -eq 1 -and $hits[0].Rule -eq 'IIS-REQUEST-INJECTION' -and $hits[0].Line -eq 2) 'HTTPERR cs-uri field parsed'
+    $aspTemp = Join-Path $temporary 'Temporary ASP.NET Files'
+    $null = New-Item -ItemType Directory -Path $aspTemp
+    $compiled = Join-Path $aspTemp 'App_Web_default.aspx.cdcab7d2.x1.dll'
+    '' | Set-Content $compiled
+    Assert-True (@(Get-NemesFileRule (Get-Item $compiled) $false $since $iocs).Rule -contains 'FILE-ASPNET-COMPILATION') 'Recent compilation artifact'
+    $other = Join-Path $temporary 'App_Web_elsewhere.dll'
+    '' | Set-Content $other
+    Assert-True (@(Get-NemesFileRule (Get-Item $other) $false $since $iocs).Count -eq 0) 'Compilation rule limited to Temporary ASP.NET Files'
     $webFile = Join-Path $temporary 'w1234abcd.aspx'
     'Synthetic benign page' | Set-Content $webFile
     $file = Get-Item $webFile
@@ -278,6 +305,16 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Read-EventSource 'Synthetic-Security' @(4688, 4663)
     Assert-True ($script:collectorFindings.Rule -notcontains 'IIS-WINSXS-ACCESS') 'Event cap omits older matching event'
     Assert-True (@($script:gaps | Where-Object Message -like '*older matching events omitted*').Count -eq 1) 'Event cap explicitly reported'
+    $aspnetEvent = [pscustomobject]@{
+        Id = 1309; RecordId = 77; TimeCreated = $since.AddHours(3)
+        RawXml = '<Event><EventData><Data>3005</Data><Data>An unhandled exception has occurred.</Data><Data>/(X(A))/:%E2%80%9D,1)%E2%80%A8Shared%20Sub%20New/.../Windows/WinSxS/c/default.aspx</Data><Data>Cannot use a leading .. to exit above the top directory.</Data></EventData></Event>'
+    }
+    $aspnetEvent | Add-Member -MemberType ScriptMethod -Name ToXml -Value { $this.RawXml }
+    $script:eventFixtures = @($aspnetEvent)
+    $MaxEventsPerLog = 10; $script:sectionCount = 0; $script:gaps.Clear(); $script:collectorFindings.Clear()
+    Read-EventSource 'Synthetic-Application' @(1309)
+    Assert-True ($script:collectorFindings.Rule -contains 'ASPNET-1309-TRAVERSAL') 'Collector flags ASP.NET 1309 traversal error'
+    Assert-True ($script:collectorFindings.Rule -contains 'IIS-REQUEST-INJECTION') 'Collector applies request predicate to 1309 URL data'
     Write-Host "PASS: $script:passed assertions. Synthetic tests only; Windows live collection requires separate validation."
 }
 finally {

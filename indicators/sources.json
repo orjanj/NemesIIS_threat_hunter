@@ -15,5 +15,15 @@
   {"id":"msrc","url":"https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-142748","reviewed":"2026-12-10","status":"JavaScript application shell retrieved; advisory body not independently read"},
   {"id":"n-able","url":"https://www.n-able.com/blog/nemesiis-what-were-seeing-in-the-wild-what-we-did-and-are-doing-about-it","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"},
   {"id":"watchtowr","url":"https://watchtowr.com/intelligence/nemesiis-microsoft-iis-remote-code-execution-cve-2026-142748/","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"},
-  {"id":"greynoise","url":"https://viz.greynoise.io/articles/9a21fe84-83f8-4a15-a4b1-30baa011bce6","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"}
+  {"id":"greynoise","url":"https://viz.greynoise.io/articles/9a21fe84-83f8-4a15-a4b1-30baa011bce6","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"},
+  {"id":"previdian","url":"https://blog.previdian.com/nemesiis-cve-2026-142748-what-we-know-so-far/","reviewed":"2026-12-10","status":"Read; primary honeypot source IPs, User-Agents and proof-of-execution markers"},
+  {"id":"redeye","url":"https://threat-intelligence.redeyesecurity.com/blog/nemesiis-cve-2026-142748-aspnet-rce-exploitation-2026","reviewed":"2026-12-10","status":"Read; secondary. Only source found for the four Defused Cyber addresses; Defused primary publication not located"},
+  {"id":"coralogix","url":"https://coralogix.com/blog/nemesiis-cve-2026-142748-iis-aspnet-pre-auth-rce/","reviewed":"2026-12-10","status":"Read; exploit source IPs, HTTPERR, event 1309 and Temporary ASP.NET Files guidance"},
+  {"id":"corelight","url":"https://corelight.com/blog/nemesiis-cve-2026-142748-iis-aspnet-detections","reviewed":"2026-12-10","status":"Read; Zeek/Suricata detections and cookieless-session hunting pattern; no IoC values"},
+  {"id":"trendmicro","url":"https://success.trendmicro.com/en-US/solution/KA-0025508","reviewed":"2026-12-10","status":"Read; fixed builds and hunting behaviors; no IoC values"},
+  {"id":"picus","url":"https://www.picussecurity.com/resource/blog/cve-2026-142748-nemesiis-asp-net-unauthenticated-rce-explained","reviewed":"2026-12-10","status":"Read; technical explanation; no IoC values"},
+  {"id":"microsoft-waf","url":"https://techcommunity.microsoft.com/blog/azurenetworksecurityblog/addressing-nemesiis-cve-2026-142748-upgrade-guidance-and-azure-waf-mitigations/4580359","reviewed":"2026-12-10","status":"Read; Azure WAF custom rules and confirms 2026-12-08 fix; no IoC values"},
+  {"id":"cycode","url":"https://cycode.com/blog/nemesiis-cve-2026-142748/","reviewed":"2026-12-10","status":"HTTP 403; no indicators extracted"},
+  {"id":"csa","url":"https://labs.cloudsecurityalliance.org/wp-content/uploads/2026/12/CSA_research_note_nemesiis_iis2bleed_aspnet_rce_20261209-csa-styled.pdf","reviewed":"2026-12-10","status":"PDF not text-extractable in review; no indicators extracted"},
+  {"id":"caloes","url":"https://www.caloes.ca.gov/wp-content/uploads/CSIC_Cyber_Advisory_Critical-Remote-Code-Execution-Vulnerability-in-Microsoft-ASP.NET-and-IIS-.pdf","reviewed":"2026-12-10","status":"PDF not text-extractable in review; no indicators extracted"}
 ]

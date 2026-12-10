@@ -12,7 +12,7 @@ function Import-NemesIndicators {
                 throw "Missing indicator column/value: $column"
             }
         }
-        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'filename', 'filepath', 'task', 'registry_value', 'marker')) {
+        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent')) {
             throw "Unsupported indicator type: $($row.type)"
         }
         if ($row.type -eq 'sha256' -and $row.value -notmatch '^[a-fA-F0-9]{64}$') {
@@ -58,6 +58,7 @@ function Find-NemesTextIndicator {
             'filename' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'filepath' { "(?<![a-z0-9_.\\-])$escaped(?![a-z0-9_.\\-])" }
             'marker' { $escaped }
+            'user_agent' { $escaped }
             'url' {
                 if ($ioc.role -eq 'staging-prefix') { $escaped }
                 else { $escaped + '(?=$|[\s"''<>()\[\]{}])' }
@@ -77,12 +78,18 @@ function Test-NemesRequest {
     $winsxs = $normalized -match '(?i)windows[/\\]winsxs[/\\].*default\.aspx'
     $quote = $normalized -match '[\u201c\u201d\uff02]'
     $separator = $normalized -match '\u2028'
-    $vb = $normalized -match '(?i)(shared[\s_]+sub[\s_]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell)'
+    $vb = $normalized -match '(?i)(shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell)'
+    # Cookieless token such as /(X(A))/ followed by a '..' segment directly before '?' (stale query pointer).
+    $cookieless = $normalized -match '(?i)/\([a-z]\([^)]*\)\)/'
+    $staleQuery = $normalized -match '[/\\]\.\.\?'
     if (($traversal -or $winsxs) -and (($quote -and $separator) -or $vb)) {
         'IIS-REQUEST-INJECTION'
     }
     elseif ($winsxs -or ($traversal -and ($quote -or $separator))) {
         'IIS-REQUEST-PIVOT'
+    }
+    elseif ($cookieless -and ($staleQuery -or $separator -or $quote -or $vb)) {
+        'IIS-REQUEST-COOKIELESS'
     }
 }
 
@@ -124,8 +131,13 @@ function ConvertFrom-NemesEventXml {
         $text.Dispose()
     }
     $data = @{}
+    $index = 0
     foreach ($node in $document.SelectNodes("/*[local-name()='Event']/*[local-name()='EventData']/*[local-name()='Data']")) {
-        $data[$node.GetAttribute('Name')] = $node.InnerText
+        $name = $node.GetAttribute('Name')
+        # Classic providers such as ASP.NET (event 1309) emit unnamed, positional Data elements.
+        if ([string]::IsNullOrEmpty($name)) { $name = "Data$index" }
+        $data[$name] = $node.InnerText
+        $index++
     }
     return $data
 }
@@ -169,6 +181,10 @@ function Read-NemesW3CLog {
             if ($row.ContainsKey('cs-uri-stem')) {
                 $request = "$($row['cs-uri-stem'])?$($row['cs-uri-query'])"
             }
+            elseif ($row.ContainsKey('cs-uri')) {
+                # HTTP.sys HTTPERR logs record the full URI in a single field.
+                $request = $row['cs-uri']
+            }
             foreach ($rule in @(Test-NemesRequest $request)) {
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
@@ -207,6 +223,11 @@ function Get-NemesFileRule {
     if ($WebRoot -and $File.Extension -match '^(?i:\.aspx|\.ashx|\.asmx|\.config)$' -and
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
         [pscustomobject]@{ Rule = 'FILE-RECENT-WEB'; Indicator = ''; SourceId = 'field-effect' }
+    }
+    if ($File.FullName -match '(?i)[\\/]Temporary ASP\.NET Files[\\/]' -and
+        $File.Name -match '^(?i:App_Web_.*\.dll|.*\.vb)$' -and
+        ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
+        [pscustomobject]@{ Rule = 'FILE-ASPNET-COMPILATION'; Indicator = ''; SourceId = 'coralogix' }
     }
 }
 

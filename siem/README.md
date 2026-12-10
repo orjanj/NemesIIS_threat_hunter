@@ -9,11 +9,11 @@ Default hunting window starts **2026-12-08 00:00:00 UTC**. Widen it according to
 | Query | Platform / prerequisites |
 | --- | --- |
 | [defender-process.kql](./defender-process.kql) | Defender XDR advanced hunting `DeviceProcessEvents`. Direct IIS children plus key-discovery/marker pivots. No Sentinel watchlist dependency. |
-| [sentinel-iis.kql](./sentinel-iis.kql) | Sentinel `W3CIISLog`, with `csUriStem`, `csUriQuery`, `cIP`, `scStatus`, `csUserAgent`. Adjust for custom IIS/WAF tables. |
+| [sentinel-iis.kql](./sentinel-iis.kql) | Sentinel `W3CIISLog`, with `csUriStem`, `csUriQuery`, `cIP`, `scStatus`, `csUserAgent`. Adjust for custom IIS/WAF tables. Also flags cookieless-session rewrite shapes and the reported exploit-client User-Agents. HTTPERR logs are not in `W3CIISLog`; ingest them separately if available. |
 | [sentinel-windows-events.kql](./sentinel-windows-events.kql) | Sentinel `WindowsEvent`, `Provider`, `EventID`, dynamic `EventData`. Security 4688/4663 or Sysmon 1 ingested. **Not** the `SecurityEvent` table schema. |
 | [sentinel-network-iocs.kql](./sentinel-network-iocs.kql) | Sentinel `DeviceNetworkEvents` connector and watchlist named `NemesIIS_IOCs`. No external feed download at query time. |
 | [splunk-process.spl](./splunk-process.spl) | Windows XML Security/Sysmon ingestion with extracted fields. Replace `YOUR_WINDOWS_INDEX` and sourcetypes; confirm your add-on's command/parent field names. Search-time timezone affects its absolute earliest value. |
-| [elastic-iis.esql](./elastic-iis.esql) | Elasticsearch **9.2+** (`URL_DECODE`) or compatible Serverless; Elastic IIS access integration, ECS `url.original`, `source.ip`, `host.name`, HTTP fields. |
+| [elastic-iis.esql](./elastic-iis.esql) | Elasticsearch **9.2+** (`URL_DECODE`) or compatible Serverless; Elastic IIS access integration, ECS `url.original`, `user_agent.original`, `source.ip`, `host.name`, HTTP fields. |
 
 Queries are deliberately not advertised as equivalent across products. The Elastic query is a narrower ASCII-code/WinSxS pivot and omits the PowerShell/KQL Unicode-delimiter-only branch. No query establishes that a payload executed. Missing fields or truncated paths can hide activity.
 

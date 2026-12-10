@@ -129,3 +129,22 @@ marker,NEMESIIS-CMD-BEGIN,execution-check,correlation,field-effect,Reported Soph
 marker,NEMESIIS-CMD-END,execution-check,correlation,field-effect,Reported Sophos marker
 marker,ARTEX-P5-,script-output,correlation,field-effect,Does not establish ARTEX attribution
 marker,ENDNMSS,script-output,correlation,field-effect,Output wrapper
+ipv4,192.236.152.52,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,23.95.230.28,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,188.253.112.109,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,47.103.211.180,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,69.48.229.121,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,69.8.136.156,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,92.118.204.235,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,146.0.236.50,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,43.167.217.64,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,146.70.14.25,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
+ipv4,110.235.49.92,exploit-source,correlation,redeye,Attributed to Defused Cyber SharePoint/Exchange honeypots; Defused primary not read
+ipv4,138.19.117.245,exploit-source,correlation,redeye,Attributed to Defused Cyber SharePoint/Exchange honeypots; Defused primary not read
+ipv4,89.117.1.18,exploit-source,correlation,redeye,Attributed to Defused Cyber SharePoint/Exchange honeypots; Defused primary not read
+ipv4,153.56.255.240,exploit-source,correlation,redeye,Attributed to Defused Cyber SharePoint/Exchange honeypots; Defused primary not read
+ipv4,209.126.125.36,exploit-source,correlation,coralogix,Exploit source observed by Snowbit across customer environments
+user_agent,nemesiis-cve-2026-142748-poc,exploit-client,correlation,previdian,Public PoC client; authorized testing can match
+user_agent,Nemesiis-Auditor/1.0,exploit-client,correlation,previdian,Reported as User-Agent substring; authorized testing can match
+marker,hackedhacked,execution-check,correlation,previdian,Proof-of-execution marker; may appear in request payload or response
+marker,X-Marker,execution-check,correlation,previdian,Header name in header-marker probe payloads

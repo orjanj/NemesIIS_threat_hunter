@@ -319,6 +319,13 @@ function Read-EventSource {
                         $text -match '(?i)(findstr|reg\s+query|Get-ItemProperty)') {
                         Add-Finding 'SCRIPT-KEY-DISCOVERY' $location $text -TimeUtc $time -SourceId 'rapid7'
                     }
+                    # Injected code runs before ASP.NET throws this error, so it does not mean the attempt failed.
+                    if ($event.Id -eq 1309 -and $text -match '(?i)leading \.\. to exit above the top directory') {
+                        Add-Finding 'ASPNET-1309-TRAVERSAL' $location $text -TimeUtc $time -SourceId 'coralogix'
+                    }
+                    foreach ($rule in @(Test-NemesRequest $text)) {
+                        if ($event.Id -eq 1309) { Add-Finding $rule $location $text -TimeUtc $time -SourceId 'coralogix;corelight' }
+                    }
                 }
             }
         }
@@ -336,6 +343,8 @@ function Read-EventSource {
 $discoveredWeb = [System.Collections.Generic.List[string]]::new()
 $discoveredLogs = [System.Collections.Generic.List[string]]::new()
 $discoveredLogs.Add((Join-Path $env:SystemDrive 'inetpub\logs\LogFiles'))
+# Many exploit attempts are rejected by HTTP.sys and only appear in HTTPERR.
+$discoveredLogs.Add((Join-Path $env:windir 'System32\LogFiles\HTTPERR'))
 
 Invoke-Section 'Host and IIS inventory' {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -400,6 +409,7 @@ Invoke-Section 'Security process and file events' { Read-EventSource 'Security' 
 Invoke-Section 'Sysmon process network file and DNS events' { Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(1, 3, 11, 22) }
 Invoke-Section 'PowerShell script blocks' { Read-EventSource 'Microsoft-Windows-PowerShell/Operational' @(4104) }
 Invoke-Section 'PowerShell Core script blocks' { Read-EventSource 'PowerShellCore/Operational' @(4104) }
+Invoke-Section 'ASP.NET application errors' { Read-EventSource 'Application' @(1309) }
 
 Invoke-Section 'IIS W3C logs' {
     $roots = @($discoveredLogs.ToArray()) + @($IisLogPath)
@@ -432,6 +442,8 @@ Invoke-Section 'File artifacts and optional SHA-256' {
         (Join-Path $env:ProgramData 'netsvc')
         $env:PUBLIC
         (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup')
+        (Join-Path $env:windir 'Microsoft.NET\Framework\v4.0.30319\Temporary ASP.NET Files')
+        (Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files')
     ) + @($ArtifactPath)
     foreach ($root in @(@($webRoots) + @($artifactRoots) | Where-Object { $_ } | Sort-Object -Unique)) {
         foreach ($file in Get-EvidenceFile $root $MaxFilesPerRoot) {
@@ -536,7 +548,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.1.0'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.2.0'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

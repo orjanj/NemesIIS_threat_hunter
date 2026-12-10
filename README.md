@@ -87,18 +87,17 @@ The supplied example directory is an untouched, ignored reference template. It i
 | Security log | 4688 process creation; 4663 access to WinSxS `default.aspx` by `w3wp.exe`. 4663 is an access pivot, not proof of code execution or necessarily ReadData access; inspect `AccessMask`. |
 | Sysmon | Event 1 processes; indicator matches in events 3, 11 and 22 for network, file and DNS telemetry. Requires appropriate pre-existing Sysmon rules. |
 | PowerShell | Indicator matches and selected key-discovery pivots in 4104 script blocks, in Windows PowerShell and PowerShell Core channels. Fragmented script blocks are not reassembled; encoded commands are not executed or decoded. |
-| IIS W3C logs | Field-header-aware streaming, UTC event filtering, up to two URL-decoding passes, combined Unicode/VB/traversal patterns and reported indicators. HTTP 200 is **not** required. Undated matching rows are retained and explicitly marked as a coverage gap. |
-| Files | Reported names/paths, output-file pivots, recently created/modified `.aspx`, `.ashx`, `.asmx`, `.config` under selected web roots. Optional SHA-256 across **all** enumerated files below size limits, not just recent files. |
+| ASP.NET errors | Application event 1309 containing *Cannot use a leading .. to exit above the top directory*, plus the request predicate applied to the logged URL. Injected code runs **before** this error, so it does not mean the attempt failed. |
+| IIS W3C and HTTPERR logs | Configured W3C directories and `%windir%\System32\LogFiles\HTTPERR`, where many rejected attempts only appear. Field-header-aware streaming, UTC event filtering, up to two URL-decoding passes, combined Unicode/VB/traversal patterns, cookieless-session rewrite shapes, and reported indicators including exploit-client User-Agents. HTTP 200 is **not** required. Undated matching rows are retained and explicitly marked as a coverage gap. |
+| Files | Reported names/paths, output-file pivots, recently created/modified `.aspx`, `.ashx`, `.asmx`, `.config` under selected web roots, and recent `App_Web_*.dll`/`.vb` compilation artifacts in Temporary ASP.NET Files. Normal first-request compilation also creates these; correlate with suspicious requests. Optional SHA-256 across **all** enumerated files below size limits, not just recent files. |
 | Persistence | Reported task names and indicators in task actions; service paths; `WinComponent` Run values and indicators in HKLM and loaded user hives; all-users Startup directory; reported Defender exclusion. Task, registry and service name matches alone are low-specificity. |
 
-Default recursive file roots are discovered/supplied web roots, Windows Temp, the reported ProgramData miner directory, Public profile and all-users Startup. Exact source-reported file paths are checked separately even outside those roots. Missing paths are reported rather than silently treated as inspected.
+Default recursive file roots are discovered/supplied web roots, Windows Temp, the reported ProgramData miner directory, Public profile, all-users Startup and both 32- and 64-bit .NET 4 Temporary ASP.NET Files directories. Exact source-reported file paths are checked separately even outside those roots. Missing paths are reported rather than silently treated as inspected. Large Temporary ASP.NET Files trees can reach `-MaxFilesPerRoot`; truncation is reported as a coverage gap.
 
-**Supply additional locations explicitly:** custom app-pool profile temp directories, other volumes, additional startup paths, and Temporary ASP.NET Files. To hash the latter, for example:
+**Supply additional locations explicitly:** custom app-pool profile temp directories, other volumes and additional startup paths, for example:
 
 ```powershell
-.\Invoke-NemesIISHunt.ps1 -HashFiles -ArtifactPath `
-    'C:\Windows\Microsoft.NET\Framework\v4.0.30319\Temporary ASP.NET Files',`
-    'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files'
+.\Invoke-NemesIISHunt.ps1 -HashFiles -ArtifactPath 'C:\Users\PoolAccount\AppData\Local\Temp'
 ```
 
 Reported paths in the CSV retain the publishers' `C:` locations; they are not silently rewritten to the host's system drive. Use explicit roots on other drive layouts.
@@ -122,7 +121,7 @@ Reported paths in the CSV retain the publishers' `C:` locations; they are not si
 
 Since/Until apply to **event and IIS log timestamps**. Process, network, registry, service, task and exclusion checks are current snapshots, even if a historical Until is supplied. Recent-web checks compare creation/modification timestamps with Since, with no historical snapshot implied. File timestamps can be forged; known-name/path checks and optional hashes do not depend on age.
 
-Enumeration excludes reparse points, does not unpack archives and does not search arbitrary file content. Only W3C `.log` files are parsed; HTTPERR, WAF, proxy logs, EVTX exports, gzip and ZIP require separate tooling or SIEM searches. Non-local, unresolved or linked web roots and log directories, including any supplied as parameters, are not traversed. Collect evidence on network shares separately with appropriate credentials. Finding evidence is capped at 8,192 characters per finding; longer values are marked as truncated.
+Enumeration excludes reparse points, does not unpack archives and does not search arbitrary file content. Only W3C-format `.log` files (IIS and HTTPERR) are parsed; WAF, proxy logs, EVTX exports, gzip and ZIP require separate tooling or SIEM searches. Non-local, unresolved or linked web roots and log directories, including any supplied as parameters, are not traversed. Collect evidence on network shares separately with appropriate credentials. Finding evidence is capped at 8,192 characters per finding; longer values are marked as truncated.
 
 Active W3C logs are opened with read/write/delete sharing so collection does not require stopping IIS. Files and telemetry can change during collection; the report is not an atomic forensic snapshot.
 

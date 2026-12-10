@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 - 2026-12-10
+
+- Added 15 exploit-source IPv4 indicators: 10 from Previdian's primary honeypot report, 4 Defused Cyber addresses available only via RedEye (weaker provenance, documented), and 1 from Coralogix/Snowbit.
+- Added a `user_agent` indicator type with Previdian's exploit-client User-Agents, and the `X-Marker`/`hackedhacked` proof-of-execution markers.
+- Parse HTTP.sys HTTPERR logs by default (`cs-uri` field), since many rejected attempts only appear there.
+- Added the `IIS-REQUEST-COOKIELESS` rule for Corelight's cookieless-session rewrite shape.
+- Read Application event 1309 for the ASP.NET *leading ..* traversal error, which occurs after injected code has already run.
+- Scan both .NET 4 Temporary ASP.NET Files directories by default and flag recent `App_Web_*.dll`/`.vb` compilation artifacts.
+- Preserve unnamed, positional event data (needed for ASP.NET events).
+- Sentinel and Elastic IIS queries now include exploit-client User-Agents; Sentinel also flags cookieless shapes.
+- Recorded additional reviewed and unavailable sources in `sources.json`.
+
 ## 1.1.0 - 2026-12-10
 
 Security hardening after a code review. No backdoor, network access or execution of collected data was found.

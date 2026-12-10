@@ -10,6 +10,8 @@ FROM logs-iis.access-*
         OR request LIKE "*#const*"
     )
   ) OR request LIKE "*windows/winsxs/*default.aspx*"
-| KEEP @timestamp, host.name, source.ip, http.request.method, http.response.status_code, url.original
+    OR TO_LOWER(user_agent.original) LIKE "*nemesiis-cve-2026-142748-poc*"
+    OR TO_LOWER(user_agent.original) LIKE "*nemesiis-auditor/1.0*"
+| KEEP @timestamp, host.name, source.ip, http.request.method, http.response.status_code, url.original, user_agent.original
 | SORT @timestamp ASC
 | LIMIT 1000
