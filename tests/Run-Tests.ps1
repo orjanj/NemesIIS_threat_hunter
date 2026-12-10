@@ -315,6 +315,19 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Read-EventSource 'Synthetic-Application' @(1309)
     Assert-True ($script:collectorFindings.Rule -contains 'ASPNET-1309-TRAVERSAL') 'Collector flags ASP.NET 1309 traversal error'
     Assert-True ($script:collectorFindings.Rule -contains 'IIS-REQUEST-INJECTION') 'Collector applies request predicate to 1309 URL data'
+    Assert-True (@($script:gaps).Count -eq 1) 'Successful read with no error records adds only the audit-coverage gap'
+    function Get-WinEvent {
+        [CmdletBinding()]
+        param([string]$ListLog, [string]$LogName, [switch]$Oldest, [int]$MaxEvents, [hashtable]$FilterHashtable)
+        if ($ListLog) { return [pscustomobject]@{ IsEnabled = $true } }
+        if ($Oldest) { return [pscustomobject]@{ TimeCreated = $since.AddDays(-1) } }
+        Write-Error -Message 'No events were found that match the specified selection criteria.' -ErrorId 'NoMatchingEventsFound'
+        Write-Error -Message 'Synthetic channel read failure' -ErrorId 'SyntheticReadFailure'
+    }
+    $script:sectionCount = 0; $script:gaps.Clear(); $script:collectorFindings.Clear()
+    Read-EventSource 'Synthetic-Errors' @(1)
+    Assert-True (@($script:gaps | Where-Object Message -eq 'Synthetic channel read failure').Count -eq 1) 'Read error becomes a coverage gap'
+    Assert-True (@($script:gaps | Where-Object Message -like 'No events were found*').Count -eq 0) 'No-matching-events is not a coverage gap'
     Write-Host "PASS: $script:passed assertions. Synthetic tests only; Windows live collection requires separate validation."
 }
 finally {

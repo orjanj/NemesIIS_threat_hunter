@@ -332,10 +332,19 @@ function Read-EventSource {
     if ($script:sectionCount -gt $MaxEventsPerLog) {
         Add-Gap $LogName "Newest $MaxEventsPerLog matching events processed; older matching events omitted. Narrow the window or raise MaxEventsPerLog."
     }
-    foreach ($readError in $readErrors) {
-        if ($readError.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
-            Add-Gap $LogName $readError.Exception.Message
+    foreach ($readError in @($readErrors)) {
+        # Windows PowerShell 5.1 can leave non-ErrorRecord entries (including $null) in an error variable.
+        if ($readError -is [System.Management.Automation.ErrorRecord]) {
+            $errorId = [string]$readError.FullyQualifiedErrorId
+            $message = [string]$readError.Exception.Message
         }
+        elseif ($readError -is [System.Exception]) {
+            $errorId = ''
+            $message = [string]$readError.Message
+        }
+        else { continue }
+        if ($errorId -like 'NoMatchingEventsFound*' -or $message -like 'No events were found*') { continue }
+        Add-Gap $LogName $message
     }
     Add-Gap $LogName 'Channel readability is not audit coverage: process command lines, Sysmon event selection, script-block logging and file SACLs must have been enabled before activity.'
 }
