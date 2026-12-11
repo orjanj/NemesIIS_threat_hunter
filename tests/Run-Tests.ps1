@@ -77,6 +77,8 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True ($null -eq (Test-NemesCompiledRecord $noSeparator)) 'Quote and ,1) without a line separator is not a breakout'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (echo __NEM_1&whoami)') -contains 'PROCESS-CAMPAIGN-MARKER') 'MyCERT __NEM_ marker'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c echo __NO_WEBCONFIG__') -contains 'PROCESS-CAMPAIGN-MARKER') 'Elastic __NO_WEBCONFIG__ marker'
+    Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (whoami) > %TEMP%\o & echo NemesIISEND-9c1f>>%TEMP%\o') -contains 'PROCESS-CAMPAIGN-MARKER') 'Talos NemesIISEND marker'
+    Assert-True (@(Test-NemesProcess 'powershell.exe' 'cmd.exe' "`$t.GetProperty('ValidationKeyInternal',`$f)") -contains 'PROCESS-KEY-DISCOVERY') 'machineKey extraction through reflection'
     Assert-True (@(Test-NemesRequest '/x%E2%80%9D,1)%E2%80%A8Reflection.Assembly.Load(b)/.../Windows/WinSxS/c/default.aspx') -contains 'IIS-REQUEST-INJECTION') 'Unit 42 reflective loader payload'
     Assert-True (@(Test-NemesRequest '/a/System.Reflection.Assembly.LoadFile(p)/.../.../b.aspx') -contains 'IIS-REQUEST-INJECTION') 'Reflective loader is VB-code evidence on its own with traversal'
     $load = Test-NemesImageLoad 'C:\Windows\System32\inetsrv\w3wp.exe' 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1a\2b\App_Web_default.aspx.1d048950.bdd2djhb.dll'

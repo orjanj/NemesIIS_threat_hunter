@@ -8,7 +8,8 @@
 - Import a curated copy of Sophos' NemesIIS IoC list and SecurityHQ's additional exploit source; add `NEMESIISEND9F3A`, `nem_<8 hex>.txt` and `nms<digits>.txt` output pivots and reflective-loader request markers.
 - Add SOCRadar's staging-server indicators (9 IPv4, 11 SHA-256, host artifacts and the `X-NemesIIS` header marker).
 - Detect `.q7x` pages, hidden pages in web roots, `web.config` files that register non-standard extensions as ASP.NET pages, and webshell requests with `p=` plus `c=whoami`/`c=host`/`c=mk`. The Sentinel IIS query also covers the webshell requests.
-- Register 729 indicators in total. Document curation and exclusions in `IOCS.md` and `sources.json`.
+- Import Talos' NemesIIS IOC list and new Huntress IoC rows; detect `NemesIISEND` markers and machineKey extraction through .NET reflection.
+- Register 762 indicators in total. Document curation and exclusions in `IOCS.md` and `sources.json`.
 
 ## 1.3.0 - 2026-12-11
 

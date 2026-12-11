@@ -151,10 +151,10 @@ function Test-NemesProcess {
             'IIS-SUSPICIOUS-CHILD'
         }
     }
-    if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|ENDNMSS|ARTEX-P5-)') {
+    if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|NemesIISEND|ENDNMSS|ARTEX-P5-)') {
         'PROCESS-CAMPAIGN-MARKER'
     }
-    if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys)') {
+    if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys|ValidationKeyInternal|DecryptionKeyInternal)') {
         'PROCESS-KEY-DISCOVERY'
     }
     if ($Image -match '(?i)[/\\]temp[/\\]svchost\.exe$' -and $CommandLine -match '(?i)--(bypass|nosb)\b') {

@@ -106,6 +106,12 @@ SOCRadar's report on a campaign against US government IIS servers was read via a
 
 IIS2Bleed (CVE-2026-145705) scanning reported by Previdian via The Hacker News concerns a separate vulnerability and is not imported.
 
+## Talos and Huntress re-reads added 2026-12-11
+
+- **Talos** added an IOC list to its advisory after the first review. It is imported as source `talos`: listed addresses are correlation, full payload URLs are reported-malicious, and their hosts are added as correlation. URLs on GitHub, filebin and catbox are excluded because the hosts are shared services. Talos also documents the `NemesIISEND-9c1f` and `NEMESIIS-DL:` markers and machineKey extraction through .NET reflection (`ValidationKeyInternal`/`DecryptionKeyInternal`), which the process rules now detect.
+- **Huntress** added `nms_stage.exe` and its C2 (`194.36.178.241`, `193.239.166.54:81`) and the hash of `1.ps1` to its IoC file.
+- A secondary summary reported the mining pool as `td-pool-01.f1push-eino.staff.dev`. Huntress' article and IoC file both say `td-pool-01.f1push-eino.workers.dev`, which was already in the register; the `staff.dev` variant is a transcription error and is not imported.
+
 ## Request-layer behaviors
 
 Sources: Huntress, eSentire, Elastic, Unit 42, Corelight, Coralogix.
