@@ -148,3 +148,551 @@ user_agent,nemesiis-cve-2026-142748-poc,exploit-client,correlation,previdian,Pub
 user_agent,Nemesiis-Auditor/1.0,exploit-client,correlation,previdian,Reported as User-Agent substring; authorized testing can match
 marker,hackedhacked,execution-check,correlation,previdian,Proof-of-execution marker; may appear in request payload or response
 marker,X-Marker,execution-check,correlation,previdian,Header name in header-marker probe payloads
+ipv4,186.240.199.73,payload-host,reported-malicious,elastic-posthunt,cfa64.exe (port 8080) and run.exe (HTTPS) delivery
+ipv4,149.104.111.81,payload-host,reported-malicious,elastic-posthunt,In-memory PowerShell cradle; alternate to 149.104.111.71
+ipv4,2.57.122.129,payload-host,reported-malicious,elastic-posthunt,inst<digits>.hta via mshta on port 9099; wx XMRig operator per Acronis
+ipv4,172.105.169.125,ftp-transfer,correlation,elastic-posthunt,Anonymous FTP transfer command
+ipv4,177.231.251.14,payload-host,reported-malicious,elastic-posthunt,m25.exe on port 8080 saved as C:\Windows\Temp\zz.exe
+ipv4,130.12.182.25,payload-host,reported-malicious,elastic-posthunt,winhost.exe and agent.exe on port 8080 via WMI-launched curl
+ipv4,69.48.229.90,payload-host,reported-malicious,elastic-posthunt,main.exe on port 443 dropped in C:\Users\Public
+ipv4,144.208.127.163,payload-host,reported-malicious,elastic-posthunt,sspicli.dll on port 54346 into C:\Users\Public\Music
+ipv4,162.35.108.23,payload-host,reported-malicious,elastic-posthunt,runtime.png saved as runtime.dll and loaded with rundll32
+ipv4,182.255.88.100,payload-host,reported-malicious,elastic-posthunt,install-1.bat via certutil (MinerMonitor loader)
+domain,localaiphotoshop.com,payload-host,reported-malicious,elastic-posthunt,rns.exe via certutil into C:\Users\Public\Music
+domain,near-copper-alligator.myfilebase.com,payload-host,reported-malicious,elastic-posthunt,IPFS fetch of main.exe; specific subdomain only; not all myfilebase.com
+domain,docushare.b-cdn.net,payload-host,correlation,elastic-posthunt,abc.zip dropped in C:\Users\Public; specific CDN subdomain only; not all b-cdn.net
+domain,un.info.np,webshell-source,correlation,elastic-posthunt,Possible webshell source written as shell.aspx; likely compromised legitimate site
+domain,xmr-eu1.nanopool.org,mining-pool,correlation,elastic-posthunt,DNS lookup by winhost.exe; legitimate shared mining pool
+sha256,b97191ad4bdd5a681304d037e1d09870dca0a82a7c35f98cdc69b3b53c770410,payload,reported-malicious,elastic-posthunt,winhost.exe
+sha256,42f6ad2519861fa5a4b95ec8bebc6f37c600c6f68acccb1410e0becf990603c7,loader,reported-malicious,acronis,Decrypted WinWatchdog second stage (memory_loader.dll); also listed by Elastic
+sha256,874821f875cd379afcc8a041aeae03233b1ca38e70ce813f1695253ba9ba3235,payload,reported-malicious,elastic-posthunt,agent.exe / logon32.exe
+sha256,b42cb4f7c7f085403e2e4fa58df1f5e781807bc13021ea982ba0ecea3e97352f,dual-use-tool,correlation,elastic-posthunt,nxc.exe (NetExec); dual-use post-exploitation tool
+sha256,d5046cdc58e9defb778d7c2eda85fcabf03d50dfd8f9cefb3b1f5b03fe1718ec,payload,reported-malicious,elastic-posthunt,D1.exe; execution prevented by Elastic
+sha256,d68da6f6700869d5bae41a9df9eb88ae2c6d58fa3ca57f527e7d3ee9e8f83bc8,payload,reported-malicious,elastic-posthunt,C.exe; execution prevented by Elastic
+sha256,2f87b0754e7e7dae88e753e29a890d65f0c3edcb6fe688fc97fd8237afb71495,payload,reported-malicious,elastic-posthunt,D4.exe; execution prevented by Elastic
+sha256,69c51deecd92d7b1be6436d8fd81c49a6e6a6e4298210cf1dd13331647eb63b1,payload,reported-malicious,elastic-posthunt,D3.exe; execution prevented by Elastic
+sha256,359da271d6edf327c626a7048780f8eaa30f4df0564da5d905686b8b4afe4d64,payload,reported-malicious,elastic-posthunt,D2.exe; execution prevented by Elastic
+sha256,9f43186ff13c5ff299c1b52b7ba1bfb82f7a48c7cd9620c9d66a58b99a565363,payload,reported-malicious,elastic-posthunt,S2.exe; execution prevented by Elastic
+filename,winhost.exe,payload,correlation,elastic-posthunt,Downloaded into C:\ProgramData\WinHost\
+filepath,C:\Windows\Temp\zz.exe,payload,correlation,elastic-posthunt,m25.exe saved under this name
+filepath,C:\Users\Public\Music\rns.exe,payload,correlation,elastic-posthunt,Downloaded with certutil
+marker,__NO_WEBCONFIG__,key-discovery,correlation,elastic-posthunt,Printed by a machineKey search variant when web.config is missing
+ipv4,134.209.196.5,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,134.209.214.41,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,137.184.195.44,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,138.197.154.169,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,159.65.90.60,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,162.243.114.228,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,178.128.46.165,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,178.62.196.82,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,180.102.245.171,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,203.55.81.2,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,211.167.32.172,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,211.167.38.218,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,211.167.38.226,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,211.167.49.15,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,211.167.49.80,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,216.36.117.81,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+ipv4,64.227.158.5,exploit-source,correlation,blackpoint,IP associated with NemesIIS exploitation attempts
+sha256,f7ad94dd80c54168eb486024dd143143543c0e930e4d6789d37b49c3d4088579,archive,reported-malicious,blackpoint,avkiller_2d.zip deployment archive
+sha256,958313a5d79f9746dfc993f86b27f14a5b1afde8828c4ce6b1a250317eb2a93e,payload,reported-malicious,blackpoint,FleetAgent V8 (v8agent.exe / winsvc.exe)
+ipv4,179.43.140.215,exploit-source,correlation,acronis,WinWatchdog operator exploit source; same /16 as 179.43.175.22
+ipv4,45.3.54.103,exploit-source,correlation,acronis,First exploit request in an analyzed IIS log
+ipv4,65.111.26.133,exploit-source,correlation,acronis,Attempted shell commands
+ipv4,5.253.57.10,exploit-source,correlation,acronis,Attempted machineKey retrieval through .NET reflection
+ipv4,79.133.42.141,exploit-source,correlation,acronis,Second operator running whoami
+ipv4,198.200.58.21,payload-host,reported-malicious,acronis,c05 operator install.ps1 (alternate to 45.39.198.18)
+ipv4,144.31.6.10,c2,reported-malicious,acronis,Infostealer C2 on port 7444
+ipv4,172.245.80.44,c2,reported-malicious,acronis,C2 on port 443 after PsRun loader
+ipv4,38.76.210.37,c2,reported-malicious,acronis,WDSEnum side-load C2 on port 4434
+ipv4,141.95.72.59,mining-pool,correlation,acronis,netsvc.exe miner connection on port 443
+ipv4,15.235.234.199,mining-pool,correlation,acronis,netsvc.exe miner connection on port 443
+domain,greedycat.oss-cn-hongkong.aliyuncs.com,payload-host,reported-malicious,acronis,WDSEnum side-load host; specific hostname only; not all aliyuncs.com
+domain,relay.coral-86.eu.org,relay,reported-malicious,acronis,nms collector relay
+domain,nemesis-relay.coral-86-2.workers.dev,relay,reported-malicious,acronis,nms backup relay; specific worker only; not all workers.dev
+domain,nemesis-relay.infraestrutura-dab.workers.dev,relay,reported-malicious,acronis,nms collector launcher nc.ps1; specific worker only
+sha256,a7692814db37ec6303d619f95f42d0448986cd588cd896613f4cc2111a983e53,stealer,reported-malicious,acronis,p.ps1 infostealer build
+sha256,d2fcf28897ddc2137141d838b734664ff7592e03fcd467a433a51cb4976b4fb1,miner,reported-malicious,acronis,wx.exe (XMRig)
+sha256,70845295fef0c8939d1e3ee5700558f5a941b4fb680a1b899063cb0a26904f64,driver,correlation,acronis,Dropped driver (BYOVD candidate)
+sha256,f83560719a0054cb9911811372d0fcb2d8b3704d30c5503cd0aeeccda3dc6b4b,driver,correlation,acronis,Dropped driver (BYOVD candidate)
+sha256,5ab36c116767eaae53a466fbc2dae7cfd608ed77721f65e83312037fbd57c946,driver,legitimate-binary,acronis,Lenovo BootRepair.sys dropped as vulnerable driver; not malicious alone
+filepath,C:\ProgramData\b\wx.exe,miner,correlation,acronis,XMRig saved by wx operator batch supervisor
+marker,NEM_C2,script-output,correlation,acronis,nms collector string
+marker,nemesis_part_,script-output,correlation,acronis,nms collector string
+marker,nms-6f2a91c4,script-output,correlation,acronis,nms collector string
+ipv4,149.104.83.63,payload-host,reported-malicious,symantec,x.ps1 and i.ps1 PowerShell stagers
+ipv4,91.92.43.233,payload-host,reported-malicious,symantec,svhost.exe downloads on port 9091
+ipv4,89.180.86.231,payload-host,reported-malicious,symantec,netsrv.exe on port 8085
+ipv4,107.189.10.95,secondary,correlation,symantec,Listed as secondary IP without further role
+ipv4,194.180.176.72,scanner,scanner,symantec,Scanning source
+ipv4,195.178.110.48,scanner,scanner,symantec,Scanning source
+ipv4,35.200.233.226,scanner,scanner,symantec,Scanning source; cloud provider address
+domain,webcast-lou-operating-fellowship.trycloudflare.com,c2,reported-malicious,symantec,/py2bd/install_user.ps1; specific tunnel only; not all trycloudflare.com
+sha256,1d40ff787d0c23b70fd2f2c16c1d863b0579a549ef3a02661d1022db64a6155c,stager,reported-malicious,symantec,b.ps1 (renamed x.ps1 PowerShell stager)
+sha256,475c79bf20db3c9e6d3b6c2ccbce8720b304ef02a6a590012e1b5dc475a1b9db,loader,reported-malicious,symantec,p214e94.ps1 PowerShell loader
+sha256,6cf67cc4f8db8c5d03f74398a2f07d7f83d281b6efe316a3e25459540cda32f5,implant,reported-malicious,symantec,c2py_watch_4c8e5c05.ps1 (c2py implant script)
+sha256,ec17d94799abc46b219f2cbcc46652857d2c5fb95b1434992398752385afdd37,implant,reported-malicious,symantec,run_support.ps1 (c2py implant script)
+sha256,eae2c9fb5158fcf58135f32912c6d53cae8ddf8c7022593463630b21a9f82cfe,suspicious-file,correlation,symantec,Listed as suspicious file
+sha256,23b12f9cd7a3250d26bd329e4e3691028abf51f9061d9e6e9fc2cda1c7f73432,suspicious-file,correlation,symantec,Listed as suspicious file
+sha256,dffb8d9dabf39a4c7acde03b7874cd697293aaa0526be7363fe3c68e1e72b764,suspicious-file,correlation,symantec,Listed as suspicious file
+marker,NEMESIISvbs,execution-check,correlation,symantec,Variant output marker
+marker,__NEM_,execution-check,correlation,mycert,Command-line marker in MyCERT hunting guidance
+sha1,4ca0df84026a98d1b6dd9cd33d95a956d5a6da2b,payload,reported-malicious,sophos-csv,m15.dll
+url,http://2.59.219.38:8151/404_1.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://23.95.190.126:8767/h?c=,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://38.55.133.238:32002/api/installer/download?sheetId=DBJB5cm1gaY&platform=win32&kind=ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,4695bf3ad37a082ea70bb67dbd6cd13fccb7d00a,payload,reported-malicious,sophos-csv,install-agent.ps1 : From URL 38.55.133.238:32002/api/installer/download..
+url,http://45.82.101.9:8060/prvt2k7.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,2dcf95bc02e3078e30da9494d7effde22b0ff777,payload,reported-malicious,sophos-csv,1.ps1 from http://45.86.68.64/1.ps1
+sha1,e4df7b41f31413d6c813e3cf05910cf39bab1c1e,payload,reported-malicious,sophos-csv,2nd stage (python file) from 1.ps1 (2dcf95bc02e3078e30da9494d7effde22b0ff777). Build ID : aa3e9988-5b7b-4f72-89ee-ae797b369ba1. Contract : 0xe2204a0869ace9db931
+url,http://46.36.35.71:8899/font.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://59.96.60.100:6767/f,payload-url,correlation,sophos-csv,Sophos IoC list
+url,https://84.32.70.155:9443/t/p.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://84.32.70.155:9443/t/p.aspx?t=831bcdcabba934563d11fb95303c28a8570404ca5c05dec222faf663fcd6dd2f,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://84.32.70.155:23457/rs_32efff721d97.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,2890493ca9311eb0245cc0843fcb9538913933c1,payload,reported-malicious,sophos-csv,rs_32efff721d97.exe from http://84.32.70.155:23457/rs_32efff721d97.exe (listed under url type by Sophos)
+url,http://84.32.70.155:23457/rs_pool_000.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,73604c6d530d54b4f509cc99608ec12337713c71,payload,reported-malicious,sophos-csv,Reverse Socks Proxy downloaded from 84.32.70.155:23457/rs_pool_000.exe
+url,http://92.44.163.16:80/m51.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://103.142.212.35/up.bin,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,65265c8ab2ce937e5d1045c71c209b0a906c9fde,payload,reported-malicious,sophos-csv,up.bin from http://103.142.212.35/up.bin(also seen as Privcalc.dll)
+url,http://124.222.21.29:443/swt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://130.12.182.25:8080/winhost.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://130.94.92.168:18080/GodPotato-NET4.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,c0408da553d905857ac4f559b0438b99316f1bda,payload,correlation,sophos-csv,GodPotato-NET4.exe from http://130.94.92.168:18080/GodPotato-NET4.exe
+url,http://130.94.92.168/test.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://130.94.109.54/x.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,71c77b7186620ac2c5402aa92495027b33ea3652,payload,reported-malicious,sophos-csv,x.ps1 from http://130.94.109.54/x.ps1
+url,http://130.94.109.54/i.ps1,payload-url,correlation,sophos-csv,Referenced by x.ps1 from http://130.94.109.54/x.ps1
+sha1,af94eefb39f060d4a2ebda4de9d52c486716f118,payload,reported-malicious,sophos-csv,i.ps1 from http://130.94.109.54/i.ps1
+url,http://132.243.175.158:8008/filebase64,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://132.243.175.158:8008/FinalNimAgent.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,ffa12db770ef4887ce6e2069b7556a895af40c28,payload,reported-malicious,sophos-csv,FinalNimAgent.exe from http://132.243.175.158:8008/FinalNimAgent.exe
+url,http://140.235.39.236/u,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,51dac89e5fbfa2e3bca3a955ee6c40485bc287d5,payload,reported-malicious,sophos-csv,"""u"" from http://140.235.39.236/u"
+url,http://144.208.127.163:12357/softwareupdates.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://144.208.127.163:51498/softwareupdates.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://144.208.127.163:51498/79/sspicli.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://144.208.127.163:54346/1/sspicli.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.83.63/x.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.111.81/nw.exe,payload-url,correlation,sophos-csv,Staging payload
+sha1,afd1e47cff9453aa83f66e3f2024184a72aac739,payload,reported-malicious,sophos-csv,x.ps1 from http://149.104.83.63/x.ps1
+url,http://151.243.18.14:8000/svchoost.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,b23f94ffcfc7f4b28b73f5d422c329d4ea1c705f,payload,reported-malicious,sophos-csv,svchoost.exe from http://151.243.18.14:8000/svchoost.exe
+url,http://162.35.108.23/runtime.png,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://162.35.108.23/agent.png,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://177.231.251.14:8080/m25.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,a6fb3861a7963dd8c8b4bf9c77d1a34786bae6b5,payload,reported-malicious,sophos-csv,v8agent.exe from https://179.43.175.22.nip.io/dl/v8agent.exe. Seen in telemetry as v8agent.exe
+sha1,92b80d5eb8673c1ab955cfba45735b78de4691b6,payload,reported-malicious,sophos-csv,Related to v8agent.exe
+sha1,9cfbe827428cfa0d5fc9ba59ef298f6d3623b70e,payload,reported-malicious,sophos-csv,Related to v8agent.exe
+sha1,79ecd4a9b6296c87a193077fee5cace2e12580a3,payload,reported-malicious,sophos-csv,Related to v8agent.exe
+sha1,543be03d27962f8b8cd57ec5693ffeeb226e62ad,payload,reported-malicious,sophos-csv,avkiller_2d.zip from https://179.43.175.22.nip.io/dl/avkiller_2d.zip
+sha1,ab6d73d1e164515e1edd371380bb06004a881dba,payload,reported-malicious,sophos-csv,winmm.dll gets sideloaded by zoom.exe and decrypts config_oegzvp.tmp from avkiller_2d.zip ZIP
+sha1,bfd862d5b67680cebcc3fab4cc71ca108da7dc86,payload,reported-malicious,sophos-csv,From attack chain originating with avkiller_2d.zip; related to EDR killer
+url,http://180.71.194.241:5999/s,payload-url,correlation,sophos-csv,Sophos IoC list
+sha1,18aae133bbda359c33b9287d953c5cac0d9d15ea,payload,reported-malicious,sophos-csv,"""s"" from http://180.71.194.241:5999/s"
+sha1,2bbd56d0a1c88833c208ede121c687b9a1b76692,payload,reported-malicious,sophos-csv,"""s"" from http://180.71.194.241:5999/s"
+url,http://182.255.88.100/install-1.bat,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,1c285413dce8f9838b1210303bf9b79e7b19a2ff,payload,reported-malicious,sophos-csv,install-1.bat from http://182.255.88.100/install-1.bat
+url,http://185.194.53.220:8787/s/FwGlkJh0D0ZRpmdKm-WTK3q2IqzL7I_S/PrintSpoofer64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://185.194.53.220/s/i442tok9f3a2b/PrintSpoofer64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://185.194.53.220:443/s/i442tok9f3a2b/PrintSpoofer64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://200.125.32.102:8080/m63.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://208.123.119.125:54346/sspicli.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,b904104a5df80621e7d69f3c96ece5868e3c99d8,payload,reported-malicious,sophos-csv,sspicli.dll from http://208.123.119.125:54346/sspicli.dll
+url,https://167-114-187-145.sslip.io/wd.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,5e12b91d81913f0e1df57035429eaa48faf9aa57,payload,reported-malicious,sophos-csv,"wd.ps1 from https://167-114-187-145.sslip.io/wd.ps1. Downloads and executes a suspicious kb.exe payload, establishes registry-based persistence, and configures "
+url,https://9a84bfeab8f425.app.lhr.life/rexan2.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://ab5fa5cf6b3037.app.lhr.life/rexan2.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://cdn.kuemeranti.store/p/wVyiY9e,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://cloud.hello-guitar.com/apps/richdocumentscode/dlllhost.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,44de0cf8e71c10516105d2a59494b000c0db1fbe,payload,reported-malicious,sophos-csv,dlllhost.exe from https://cloud.hello-guitar.com/apps/richdocumentscode/dlllhost.exe
+url,https://etyoz-23-234-91-217.run.pinggy-free.link/rexan.vbs?r=x692936.vbs,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://filebin.net/nemesiis2026,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://files.catbox.moe/nj8ao4.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,1da69057c417995bc3f3a924a62573755c60d79d,payload,reported-malicious,sophos-csv,nj8ao4.ps1 from https://files.catbox.moe/nj8ao4.ps1
+url,https://files.catbox.moe/0zkly4.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,795fd9a07331c16eb6425d759c50321f07f41510,payload,reported-malicious,sophos-csv,0zkly4.ps1 from https://files.catbox.moe/0zkly4.ps1
+url,https://localaiphotoshop.com/files/ms-render.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://localaiphotoshop.com/files/mswsock.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://neme.excellentboy.xyz/nemesiis.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,43b17c7e1c6eef3389c587cc5ef9ac64c0ee68a8,payload,reported-malicious,sophos-csv,nemesiis.exe from https://neme.excellentboy.xyz/nemesiis.exe(also seen as cookie_exporter.exe)
+url,https://nemesis-relay.infraestrutura-dab.workers.dev/nc.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,a1174c369eaf1ce23c95e7e2cd4e969da80a55be,payload,reported-malicious,sophos-csv,nc.ps1 from https://nemesis-relay.infraestrutura-dab.workers.dev/nc.ps1
+sha1,5220c679727d40d2d6a16609d7842a58e5523d4c,payload,reported-malicious,sophos-csv,FvX4YQcs bat file from pastebin https://pastebin.com/raw/FvX4YQcs
+url,https://pastebin.com/raw/eEebS72f,payload-url,correlation,sophos-csv,URL is fetched by pastebin.com/raw/FvX4YQcs
+sha1,9fda2b3d3e3ed0abef8bbc223997fffac7dbc9e7,payload,reported-malicious,sophos-csv,eEebS72f asp file from pastebin https://pastebin.com/raw/eEebS72f
+url,https://pastebin.com/raw/h1NE2ku9,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,7793a2475ea88959385b48bc7d2d08ed0c43b4b2,payload,reported-malicious,sophos-csv,h1NE2ku9 asp file from pastebin https://pastebin.com/raw/h1NE2ku9
+url,https://wispy-glade-2b61.leovo9304.workers.dev/dl/w3pt3.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,2ea8a01bad1fca56325171e4761d7d1a693345fc,payload,reported-malicious,sophos-csv,opayload-forged-windows-amd64.exe : From above URL : wispy-glade-2b61.leovo9304.workers.dev/dl/w3pt3.exe
+url,https://wispy-glade-2b61.leovo9304.workers.dev/dl/winMMC.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,5240a187b1ec3fe486ce8e63d455ea631e449558,payload,reported-malicious,sophos-csv,"nx.aspx, related to https://github.com/Nxploited"
+sha1,d1cf1de725d76e44fa13108dfdc17834948ec6f4,payload,reported-malicious,sophos-csv,"nx.aspx, related to https://github.com/Nxploited"
+sha1,e1f1c6fb60d0270a1b08c368233049b39eff4760,payload,reported-malicious,sophos-csv,nmx.aspx (webshell)
+url,https://relay.coral-86.eu.org/nc.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://198.104.107.142:8000/SdMon.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://raw.githubusercontent.com/heker-pro/list-webshell/refs/heads/main/iis_webshell.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://nemesis-relay.coral-86-2.workers.dev/nc.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://103.163.66.187/static/a8f3c2.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://167.172.148.209:80/7d7f94ffc8.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://raw.githubusercontent.com/Hika-sec/potato-exploits/main/bin/SweetPotato/NtApiDotNet.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://raw.githubusercontent.com/Hika-sec/potato-exploits/main/bin/SweetPotato/SweetPotato.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://117.238.234.161/healthcheck.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://64.83.17.253:8000/t.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://64.83.17.253:8000/t1/d.bin,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://64.83.17.253:8000/t1/l.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://45-207-225-224.sslip.io:7443/dl/fd865e6bc841d84437b1/FujimiHelper.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://www.intranetntplc.com/meshagents?id=4&meshid=m3FH5eGx7ELM%40KuUhOmVRKMsXP8df3O6ERszIj77B%40ibk0fKsaIV2oae1VTh4zJE&installflags=0,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://64.83.17.253:8000/nx.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://www.intranetntplc.com/meshagents?id=4&meshid=m3FH5eGx7ELM@KuUhOmVRKMsXP8df3O6ERszIj77B@ibk0fKsaIV2oae1VTh4zJE&installflags=0,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,ftp://149.248.17.88/files/m.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://132.243.175.146/hh.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:443/msvcp.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:443/msvcp140.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:443/sqlwriter.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:443/style.cat,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://70.34.206.199:8000/w.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://64.83.17.253:8080/nx.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://geo.plainupdate.com/2c16f479afbbdaf3f0ea1e4cecaf8f0d,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://64.120.92.37/py2bd/install_user.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://ultimatesoft.net/extract64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://153.126.164.182:443/update.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://38.60.235.144:8000/systemb.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://ultimatesoft.net/dpapimig.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://github.com/hackerschoice/binary/raw/refs/heads/main/gsocket/bin/gs-netcat_x86_64-cygwin_full.zip,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:951/msvcp.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:951/msvcp140.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:951/sqlwriter.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://206.238.180.72:951/style.cat,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.31.205/_u/a7f3c9e2d1b6e40c/dll/210.61.153.169.src,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://146.70.147.23:443/download/hello_main.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://95.179.136.140:8080/sv1.dat,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha1,5abb22bac1acbcfc106038bb3319c70c6b101b4c,payload,reported-malicious,sophos-csv,l.ps1 from http://64.83.17.253:8000/t1/l.ps1 (decodes d.bin)
+sha1,53529c98f4595715c94dd62ec929f52e22de9679,payload,reported-malicious,sophos-csv,d.bin from http://64.83.17.253:8000/t1/d.bin (decoded by l.ps1). Decrypted ps1: ed719020d35f10c433b17414aee4bc218a398c56. Contains the embedded JSON configurati
+sha1,8458f875669146f41ed8d00a8d30f97f594a2b4f,payload,reported-malicious,sophos-csv,nx.aspx from http://64.83.17.253:8000/nx.aspx
+sha1,0b497049a8dc5d129c32c807e41e98413fcf0f37,payload,reported-malicious,sophos-csv,install_user.ps1 from http://64.120.92.37/py2bd/install_user.ps1. Downloads and installs: http[:]//64.120.92.37/py2bd/c2py-v5.22.zip; fd9d2cffcccd01e9321154d147
+sha1,2fdcba80b8e47eaf551ced8f4f689f0b0953c787,payload,reported-malicious,sophos-csv,w.aspx from http://70.34.206.199:8000/w.aspx
+sha1,8a8ae6bc3f275b911fc7b361103a30e7ec00f981,payload,reported-malicious,sophos-csv,sv1.dat from http://95.179.136.140:8080/sv1.dat
+sha1,5865b21160553cad959941fae83669f283d8ba9d,payload,reported-malicious,sophos-csv,up.bin from http://103.142.212.35/up.bin(also seen as Privcalc.dll)
+sha1,dbb03a83914bd45d2614bfbe3f6601d53876a6fb,payload,reported-malicious,sophos-csv,a8f3c2.txt from http://103.163.66.187/static/a8f3c2.txt
+sha1,a639d5c823d0d1799952d9ac19dc17155785e56d,payload,reported-malicious,sophos-csv,healthcheck.exe from http://117.238.234.161/healthcheck.exe
+sha1,4f4ee9a85b6500f446cf36619c7c604fd6453e83,payload,reported-malicious,sophos-csv,winhost.exe from http://130.12.182.25:8080/winhost.exe (Monero miner related)
+sha1,ed639ed404d19b7aa9ed4e1c296642a6266f9922,payload,reported-malicious,sophos-csv,hh.exe from http://132.243.175.146/hh.exe
+sha1,9a9ed387dae9d84ce651ffa65c00f0bbef1c8e05,payload,reported-malicious,sophos-csv,"""u"" from http://140.235.39.236/u"
+sha1,84f0075499cdbc3915f5248acbca1204b00718d0,payload,reported-malicious,sophos-csv,"""u"" from http://140.235.39.236/u"
+sha1,7552f7aa6d6522c9da82a27ca9f445738f0613e6,payload,reported-malicious,sophos-csv,7d7f94ffc8.ps1 from http://167.172.148.209:80/7d7f94ffc8.ps1
+sha1,cd6ef8714ebe24b030718dbf8a3837ddfd0c14f2,payload,reported-malicious,sophos-csv,SdMon.exe from http://198.104.107.142:8000/SdMon.exe
+sha1,9693fdfa10e98cdb7347df753ebcecf8d4cb6fb7,payload,reported-malicious,sophos-csv,nc.ps1 from https://relay.coral-86.eu.org/nc.ps1 and https://nemesis-relay.coral-86-2.workers.dev/nc.ps1. Explicit NemesIIS references in its description. Crede
+sha256,cbbead3b9a7ca5f38ef307b5d42a08cf5344b64f0a149d629b33a9be7fb484a1,payload,correlation,sophos-csv,gs-netcat_x86_64-cygwin_full.zip from https://github.com/hackerschoice/binary/raw/refs/heads/main/gsocket/bin/gs-netcat_x86_64-cygwin_full.zip
+sha1,ace4e50f501cc93ad8dde87ebf22e7d7cc5b6db8,payload,reported-malicious,sophos-csv,iis_webshell.aspx from https://raw.githubusercontent.com/heker-pro/list-webshell/refs/heads/main/iis_webshell.aspx
+sha1,ce819c4f0d2ee854965e936143d2fa1f33c01dd2,payload,correlation,sophos-csv,NtApiDotNet.dll from https://raw.githubusercontent.com/Hika-sec/potato-exploits/main/bin/SweetPotato/NtApiDotNet.dll
+sha1,db48fa89f35e46ca5652f93056c88c6b1462d8a7,payload,correlation,sophos-csv,SweetPotato.exe from https://raw.githubusercontent.com/Hika-sec/potato-exploits/main/bin/SweetPotato/SweetPotato.exe
+sha1,f335557e969e8685d8bced0451c6f2c330223128,payload,correlation,sophos-csv,meshagents from the https://www.intranetntplc.com/meshagents URLs
+sha1,af6d4b325ef935926ea383aaa89f1a3a72944138,payload,reported-malicious,sophos-csv,FujimiHelper.exe from https://45-207-225-224.sslip.io:7443/dl/fd865e6bc841d84437b1/FujimiHelper.exe
+sha1,66b415d0a4a8b7143b32ce403dd164d9b4e743d3,payload,reported-malicious,sophos-csv,extract64.exe from https://ultimatesoft.net/extract64.exe. Also seen as wsslogon.exe
+sha1,e6e5165df6924016e383341840698cc14d07d795,payload,reported-malicious,sophos-csv,extract64.exe from https://ultimatesoft.net/extract64.exe. Also seen as wsslogon.exe
+sha1,20177aa4f5930aa93c274d507c14cb7eea3f68ed,payload,reported-malicious,sophos-csv,extract64.exe from https://ultimatesoft.net/extract64.exe. Also seen as wsslogon.exe
+sha1,f1f6b8a4e02dda1a5e240aea3ef327a323c33bea,payload,reported-malicious,sophos-csv,dpapimig.exe from https://ultimatesoft.net/dpapimig.exe
+filename,win_upd.aspx,webshell,correlation,sophos-csv,From Sophos telemetry
+ipv4,206.206.125.75,embedded-infrastructure,correlation,sophos-csv,found in b904104a5df80621e7d69f3c96ece5868e3c99d8
+ipv4,46.30.188.173,embedded-infrastructure,correlation,sophos-csv,found in b904104a5df80621e7d69f3c96ece5868e3c99d8
+domain,einsteineducationecosystem.com,embedded-infrastructure,correlation,sophos-csv,found in b904104a5df80621e7d69f3c96ece5868e3c99d8
+domain,fusioneconomynow.com,embedded-infrastructure,correlation,sophos-csv,found in b904104a5df80621e7d69f3c96ece5868e3c99d8
+url,http://64.204.80.111/VMware.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://144.76.60.58:8500/MyDQBfVEiw/caonimabi.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://221.121.2.177:18080/l.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://94.183.156.20.sslip.io/miner/guard.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://temp.sh/loVUy/sysx.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://chi.or.kr/1.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://xchat-cdn.oss-accelerate.aliyuncs.com/V9NWIN/7z.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://xchat-cdn.oss-accelerate.aliyuncs.com/V9NWIN/7z.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://89.39.66.235:80/download/explorer.bat,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://downlsrv.com/create.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://81.22.193.248:8443/stage.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://185.23.253.98/uploader.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://217.138.201.140:8988/swt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,9.247.136.111,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,154.66.106.155,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,45.61.129.114,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,158.247.202.78,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,203.91.76.102,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,183.82.123.79,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,51.15.109.222,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,8.221.108.61,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,59.110.156.10,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,204.12.163.85,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,201.235.66.22,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,111.124.198.113,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,103.40.14.87,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,171.232.252.238,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,120.199.9.131,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,110.42.32.117,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,47.79.86.207,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,111.170.153.149,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,8.138.87.19,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,43.226.58.240,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,94.103.168.97,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,222.138.96.137,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,36.154.76.210,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,31.24.80.50,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,117.187.184.207,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,116.62.4.149,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,58.87.96.44,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,114.66.36.40,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,43.163.227.71,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,152.233.30.18,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,103.88.33.101,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,185.229.190.98,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,144.52.87.41,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,82.156.215.91,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,180.188.16.105,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,51.75.116.50,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,156.234.168.2,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,144.52.87.11,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,155.117.98.101,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,104.233.151.35,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,68.221.224.102,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,198.38.83.6,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,191.101.130.216,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,77.74.96.2,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,146.4.7.30,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,188.166.25.149,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,136.244.112.248,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,103.121.91.75,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,149.104.78.225,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,83.96.72.1,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,188.190.31.57,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,196.206.225.68,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,196.206.225.70,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,185.211.100.226,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,105.66.133.67,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,42.61.41.5,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,106.51.68.70,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,72.2.1.24,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,91.231.186.50,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,159.65.135.219,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,189.105.65.64,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,210.1.226.5,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,66.154.101.49,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,47.243.64.18,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,177.11.55.112,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,38.98.2.33,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,38.98.2.44,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,67.205.0.146,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,170.39.193.185,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,176.52.129.69,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,111.93.127.58,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,120.29.5.1,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,52.247.250.166,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,189.172.26.35,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,172.67.168.131,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,181.193.33.234,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,64.89.161.7,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+domain,foxxdentalpbx.mtechli.com,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,ai4education.me,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,devcloud.omikai.com,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,pre-unico.digital.gob.es,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,www.ipabus.com,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,hsstandup.com,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,tapfuse.io,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,sss.9gvjj3.dnslog.cn,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,support.globalmining-services.top,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,c2.64.89.161.7.sslip.io,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,stablecoin-api.bilira.co,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,hxbdoor.one,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+domain,mindgo.com.tw,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified; may be a compromised legitimate site
+url,http://154.66.106.155:8080/msedge.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://45.61.129.114/o.dat,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://near-copper-alligator.myfilebase.com/ipfs/QmPkifwT7mQMdgm7Cs8ppLyMAb15XMcvVU5qfhfT8B2YUW,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://near-copper-alligator.myfilebase.com/ipfs/QmYVycEat4HtVYPtqF2mam8uPQEi6qadPWELWzzpCgpiw6,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://9.247.136.111/t6.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://foxxdentalpbx.mtechli.com/restapps/msedge.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://198.200.58.21/install.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://198.200.58.21:8081/install.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://45.39.198.18:8081/install.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://45.39.198.18/install.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://158.247.202.78/administrators_authorized_keys,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://9.247.136.111/t4.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://ai4education.me/lGHVDcUniB/app_windows_amd64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://203.91.76.102:1058/h,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://kaquanhao.oss-cn-hongkong.aliyuncs.com/svchost.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://8.221.108.61/vmtoolsd.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://155.117.98.101:2234/cve.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://devcloud.omikai.com/assets/font/config.json,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://devcloud.omikai.com/assets/font/WinRing0x64.sys,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://devcloud.omikai.com/assets/font/systems.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://9.247.136.111/t9.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://pre-unico.digital.gob.es/Monitoring/HealthCheck.aspx?k=HealthCheck2026,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://188.166.25.149:9001/probe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://136.244.112.248:4444/a.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://136.244.112.248:4444/we3b.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://103.121.91.75/w,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.78.225:44482/dl/14f853f47839f2b6,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.78.225:8888/godpoto.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.78.225:8888/console.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://www.ipabus.com/va.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://185.211.100.226:1234/cheshi.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://hsstandup.com:8000/vncutil64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://hsstandup.com:80/vncutil64.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://159.65.135.219/cache/fonts.bin,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://tapfuse.io/raw/hax1.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://sss.9gvjj3.dnslog.cn/x,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://210.1.226.5:8000/main.lua,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://210.1.226.5:8000/main.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://66.154.101.49:40000/4ohh,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe&echo,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe&dir,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe&if,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe&echo,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.bin,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe?x=1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1%2Eexe&echo,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1%2Eexe&dir,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1.exe%20,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://twsssssssssss-1380831935.cos.ap-singapore.myqcloud.com/1%2Eexe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://91.92.43.233:9091/download/svhost.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://support.globalmining-services.top/assets/dl/f3fda80c9e4d8a0d.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://c2.64.89.161.7.sslip.io:80/d/racebook/gp.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://c2.64.89.161.7.sslip.io:80/x,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://c2.64.89.161.7.sslip.io/healthz,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://c2.64.89.161.7.sslip.io:80/d/binance/s325cc7.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://c2.64.89.161.7.sslip.io:80/healthz,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://170.39.193.185:8000/ssr/Chrome-2.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://170.39.193.185:8000/ssr/lake,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://170.39.193.185:8000/ssr/Chrome-1.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://stablecoin-api.bilira.co/crypto/fees,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://hxbdoor.one/raw/0t4Xiyi7,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://111.93.127.58/k7fq2m_b64.txt,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://38.242.137.130:7000/get/J4I2BWp1pD/netsrv.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://134.255.225.217:8082/get/IQUdpHFmpA/tesst.json,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://45.39.198.18/persist.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://mindgo.com.tw/patches.zip,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://c2.64.89.161.7.sslip.io:80/d/binance/s325cc7.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://c2.64.89.161.7.sslip.io:80/d/binance/s325cc7.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://c2.64.89.161.7.sslip.io/d/binance/s325cc7.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://180.71.194.241:9999/s,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://180.71.194.241:1999/s,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/w.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://130.12.182.25:8080/win,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://180.71.194.241:6999/s,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://144.208.127.163:58129/softwareupdates.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://180.71.194.241:4999/s,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/noexe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p11163608.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p15257928.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p14665180.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p10801063.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p7272522.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p14785823.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://d8264fad-071f-4138-86d3-432398fa91ef.webhook.site/notificaram_p_default.aspx,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p3619660.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p7933446.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://neme.excellentboy.xyz/msedge.dll,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,https://tmpfiles.org/dl/1796873175.f5a36d93456cb897/wOAVIM9jldrX/f2.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p12549785.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p11387374.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p3937917.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:8080/p2869097.hta,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/25IISMEDIA,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SDI-RDGW01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/W2K12RDSUCRF00,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/MADEHNRAD1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/ES-CRM-02,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/PACS,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SRV-APP,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/S-OIT030,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/VOXCO-FMO-005,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/VOXCO-FMO-006,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SRV-ERP01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/1020466-APP01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/DOO-VPS-001,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/MEMOQ02,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/WGN-DCW01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/NL-DEV-RDS11,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SRVADMRDW01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SVXPHONEDMZ,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/HIBSRV01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/MCFRDSGW1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/NEXX-SRV,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SGAPRO,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/DQ-SAGE-APP01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/RSGFP-FPS2,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/TMTWEBSERVER,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/MO-WEBAPPS,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://149.104.111.81/nw2.exe,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/MTIMEAPPSRV,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/COLOBUS,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SWB,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/FDR-WEBAPI,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SRVTACLIMAIND01,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/dl.ps1,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/SRV-PRODUCCION,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+url,http://2.57.122.129:9099/p/installed/CMS_MOBILE_APP,payload-url,correlation,sophos-csv,Sophos telemetry; role not specified
+sha256,614d9655e4b4b5378a071b05249325c0458f56c2619e591073320fbbe4570903,payload,correlation,sophos-csv,From Sophos telemetry
+sha256,ff831846e0d711dd62e52d67d5c227eba485ce13a2ca2e7df43a1afc39830fee,payload,correlation,sophos-csv,From Sophos telemetry
+sha256,283ef4e594e3734351c9a194282f0fde0d33f5858d6fb0c540c96a30fa61af9a,payload,correlation,sophos-csv,From Sophos telemetry
+sha256,06976b61abf2984b2640788c1c97b719aa61cd9db54c8d483356d68d39c82511,payload,correlation,sophos-csv,From Sophos telemetry
+sha256,8e096c05848226d78dd348d8a8697ac424314fe5428233576eb0cd1a9cb87304,payload,correlation,sophos-csv,From Sophos telemetry
+ipv4,45.136.184.135,exploit-source,correlation,securityhq,Linked to earlier exploit requests; medium confidence per SecurityHQ
+marker,NEMESIISEND9F3A,execution-check,correlation,sophos,Completion marker paired with nem_<8 hex>.txt output files
+ipv4,2.59.219.38,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,23.95.190.126,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,38.55.133.238,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,45.82.101.9,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,46.36.35.71,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,84.32.70.155,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,92.44.163.16,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,103.142.212.35,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,124.222.21.29,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,130.94.92.168,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,130.94.109.54,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,140.235.39.236,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,151.243.18.14,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,185.194.53.220,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,200.125.32.102,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,208.123.119.125,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,167-114-187-145.sslip.io,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,9a84bfeab8f425.app.lhr.life,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,ab5fa5cf6b3037.app.lhr.life,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,cdn.kuemeranti.store,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,cloud.hello-guitar.com,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,etyoz-23-234-91-217.run.pinggy-free.link,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,neme.excellentboy.xyz,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,wispy-glade-2b61.leovo9304.workers.dev,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,www.xuanying.dpdns.org,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,198.104.107.142,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,103.163.66.187,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,167.172.148.209,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,117.238.234.161,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,64.83.17.253,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,45-207-225-224.sslip.io,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,www.intranetntplc.com,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,149.248.17.88,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,132.243.175.146,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,206.238.180.72,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,70.34.206.199,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,geo.plainupdate.com,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,64.120.92.37,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,ultimatesoft.net,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,153.126.164.182,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,38.60.235.144,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,149.104.31.205,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,146.70.147.23,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,95.179.136.140,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,pay.maria.org.tw,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,64.204.80.111,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,144.76.60.58,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,221.121.2.177,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,94.183.156.20.sslip.io,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,chi.or.kr,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,xchat-cdn.oss-accelerate.aliyuncs.com,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,89.39.66.235,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+domain,downlsrv.com,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,81.22.193.248,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,185.23.253.98,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,217.138.201.140,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified

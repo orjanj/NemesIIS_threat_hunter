@@ -61,6 +61,47 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True (@(Test-NemesRequest '/Windows/WinSxS/component/default.aspx') -contains 'IIS-REQUEST-PIVOT') 'WinSxS target is only a pivot'
     Assert-True (@(Test-NemesRequest '/default.aspx?search=hello').Count -eq 0) 'Ordinary page is not suspicious'
     Assert-True (@(Test-NemesRequest '/images/.../test.png').Count -eq 0) 'Traversal alone is not enough'
+    $ls = [string][char]0x2028; $rq = [string][char]0x201D
+    $evilRecord = '<?xml version="1.0" encoding="utf-8"?><preserve resultType="3" virtualPath="/(X(A))/:' + $rq + ',1)' + $ls +
+        '#If P=0' + $ls + 'Shared Sub New' + $ls + 'HttpContext.Current.Response.Write(Environment.MachineName)/.../Windows/WinSxS/c/default.aspx" hash="1" assembly="App_Web_default.aspx.1d048950.bdd2djhb" />'
+    $record = Test-NemesCompiledRecord $evilRecord
+    Assert-True ($null -ne $record) 'Compiled record with VB directive breakout'
+    Assert-True ($record.Assembly -eq 'App_Web_default.aspx.1d048950.bdd2djhb') 'Compiled record linked assembly'
+    Assert-True ($record.Apis -contains 'HTTP response API' -and $record.Apis -contains 'Environment.MachineName') 'Compiled record API annotations'
+    $escapedRecord = '<preserve virtualPath="/x&quot;,1)&#xA;Shared Sub New/default.aspx" assembly="App_Web_x" />'
+    Assert-True ($null -ne (Test-NemesCompiledRecord $escapedRecord)) 'Compiled record with XML-escaped quote and newline'
+    $benignRecord = '<?xml version="1.0" encoding="utf-8"?><preserve resultType="3" virtualPath="/shop/default.aspx" hash="1" assembly="App_Web_default.aspx.cdcab7d2.x1" />'
+    Assert-True ($null -eq (Test-NemesCompiledRecord $benignRecord)) 'Benign compiled record'
+    Assert-True ($null -eq (Test-NemesCompiledRecord '<preserve virtualPath="/a(1,2)/b.aspx" />')) 'Ordinary parentheses and comma are not a breakout'
+    $noSeparator = '<preserve virtualPath="/x' + $rq + ',1)Shared Sub New/default.aspx" assembly="App_Web_x" />'
+    Assert-True ($null -eq (Test-NemesCompiledRecord $noSeparator)) 'Quote and ,1) without a line separator is not a breakout'
+    Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (echo __NEM_1&whoami)') -contains 'PROCESS-CAMPAIGN-MARKER') 'MyCERT __NEM_ marker'
+    Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c echo __NO_WEBCONFIG__') -contains 'PROCESS-CAMPAIGN-MARKER') 'Elastic __NO_WEBCONFIG__ marker'
+    Assert-True (@(Test-NemesRequest '/x%E2%80%9D,1)%E2%80%A8Reflection.Assembly.Load(b)/.../Windows/WinSxS/c/default.aspx') -contains 'IIS-REQUEST-INJECTION') 'Unit 42 reflective loader payload'
+    Assert-True (@(Test-NemesRequest '/a/System.Reflection.Assembly.LoadFile(p)/.../.../b.aspx') -contains 'IIS-REQUEST-INJECTION') 'Reflective loader is VB-code evidence on its own with traversal'
+    $load = Test-NemesImageLoad 'C:\Windows\System32\inetsrv\w3wp.exe' 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1a\2b\App_Web_default.aspx.1d048950.bdd2djhb.dll'
+    Assert-True ($load.Kind -eq 'AppWeb' -and $load.Assembly -eq 'App_Web_default.aspx.1d048950.bdd2djhb') 'Sysmon 7 App_Web load extracts assembly name'
+    Assert-True ((Test-NemesImageLoad 'w3wp.exe' 'C:\Users\Public\Music\sspicli.dll').Kind -eq 'StagingDirectory') 'Sysmon 7 module from Public profile'
+    Assert-True ((Test-NemesImageLoad 'w3wp.exe' 'C:\Windows\Temp\x.dll').Kind -eq 'StagingDirectory') 'Sysmon 7 module from Windows Temp'
+    Assert-True ($null -eq (Test-NemesImageLoad 'w3wp.exe' 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18\MpOav.dll')) 'Defender module from ProgramData\Microsoft is not flagged'
+    Assert-True ($null -eq (Test-NemesImageLoad 'w3wp.exe' 'C:\Windows\System32\kernel32.dll')) 'System module is not flagged'
+    Assert-True ($null -eq (Test-NemesImageLoad 'explorer.exe' 'C:\Users\Public\x.dll')) 'Only IIS worker loads are considered'
+    Assert-True (@(Find-NemesTextIndicator 'Hashes=SHA1=FFA12DB770EF4887CE6E2069B7556A895AF40C28,MD5=x' $iocs | Where-Object type -eq 'sha1').Count -eq 1) 'SHA-1 in Sysmon Hashes field'
+    Assert-True (@(Find-NemesTextIndicator 'affa12db770ef4887ce6e2069b7556a895af40c28' $iocs | Where-Object type -eq 'sha1').Count -eq 0) 'SHA-1 token boundary'
+    Assert-True (@(Find-NemesTextIndicator 'a 38.33.137.165 b 38.33.137.165 c' $iocs).Count -eq 1) 'Repeated indicator reported once'
+    $both = @(Find-NemesTextIndicator 'GET http://38.33.137.165:30858/Wmdrb' $iocs)
+    Assert-True ($both.type -contains 'url' -and $both.type -contains 'ipv4') 'IP inside a matched URL is still reported'
+    $subset = @($iocs | Select-Object -First 3)
+    Assert-True (@(Find-NemesTextIndicator '38.33.137.165' $subset).Count -eq 0) 'Matcher cache rebuilds for a different indicator set'
+    Assert-True (@(Find-NemesTextIndicator '38.33.137.165' $iocs).Count -eq 1) 'Matcher cache rebuilds back to full set'
+    $lines = foreach ($n in 1..2000) { "2026-12-09 01:00:00 192.0.2.$($n % 250) GET /page$n.aspx q=$n 200 Mozilla/5.0" }
+    $watch = [System.Diagnostics.Stopwatch]::StartNew()
+    foreach ($line in $lines) { $null = Find-NemesTextIndicator $line $iocs }
+    $watch.Stop()
+    Assert-True ($watch.Elapsed.TotalSeconds -lt 20) "Indicator matching of 2000 lines against $($iocs.Count) indicators took $([int]$watch.Elapsed.TotalMilliseconds) ms"
+    $invalidSha1 = Join-Path $temporary 'invalid-sha1.csv'
+    "type,value,role,confidence,source_id,context`nsha1,abc,payload,reported-malicious,test,x" | Set-Content $invalidSha1
+    Assert-Throws { Import-NemesIndicators $invalidSha1 } 'Reject malformed SHA-1'
     Assert-True (@(Test-NemesRequest '/(X(A))/a/..?q=1') -contains 'IIS-REQUEST-COOKIELESS') 'Cookieless token with stale-query shape'
     Assert-True (@(Test-NemesRequest '/(X(A))/x%E2%80%A8y') -contains 'IIS-REQUEST-COOKIELESS') 'Cookieless token with encoded line separator'
     Assert-True (@(Test-NemesRequest '/(S(abc))/default.aspx').Count -eq 0) 'Ordinary cookieless session URL is not suspicious'
@@ -109,7 +150,13 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
         '2026-12-09 03:00:01 192.0.2.9 50001 192.0.2.1 443 HTTP/1.1 GET /ok 400 - BadRequest -'
     ) | Set-Content $log -Encoding UTF8
     $hits = @(Read-NemesW3CLog $log $since $until $iocs)
-    Assert-True ($hits.Count -eq 1 -and $hits[0].Rule -eq 'IIS-REQUEST-INJECTION' -and $hits[0].Line -eq 2) 'HTTPERR cs-uri field parsed'
+    Assert-True ($hits.Count -eq 1 -and $hits[0].Rule -eq 'IIS-REQUEST-INJECTION' -and $hits[0].Line -eq 2) 'HTTPERR injection detected on the correct line'
+    # The predicate must use only cs-uri: here traversal appears in another field, VB code only in cs-uri.
+    @(
+        '#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri sc-status s-siteid s-reason s-queuename'
+        '2026-12-09 03:00:02 192.0.2.9 50002 192.0.2.1 443 HTTP/1.1 GET /x%E2%80%9D,1)%E2%80%A8Shared%20Sub%20New 400 - BadRequest /.../'
+    ) | Set-Content $log -Encoding UTF8
+    Assert-True (@(Read-NemesW3CLog $log $since $until $iocs).Count -eq 0) 'HTTPERR request predicate is limited to the cs-uri field'
     $aspTemp = Join-Path $temporary 'Temporary ASP.NET Files'
     $null = New-Item -ItemType Directory -Path $aspTemp
     $compiled = Join-Path $aspTemp 'App_Web_default.aspx.cdcab7d2.x1.dll'
@@ -130,6 +177,9 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     $markerFile = Join-Path $temporary 'KB123456.tmp'
     '' | Set-Content $markerFile
     Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Reported temporary output filename'
+    $nem = Join-Path $temporary 'nem_0a1b2c3d.txt'
+    '' | Set-Content $nem
+    Assert-True (@(Get-NemesFileRule (Get-Item $nem) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Sophos nem_ output file'
     $shown = @()
     if (-not $onWindows) { $shown = @(& (Join-Path $root 'Invoke-NemesIISHunt.ps1') -ShowIndicators) }
     Assert-True ($onWindows -or $shown.Count -eq $iocs.Count) 'Indicator-only mode works without Windows or live checks'
@@ -328,6 +378,32 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Read-EventSource 'Synthetic-Errors' @(1)
     Assert-True (@($script:gaps | Where-Object Message -eq 'Synthetic channel read failure').Count -eq 1) 'Read error becomes a coverage gap'
     Assert-True (@($script:gaps | Where-Object Message -like 'No events were found*').Count -eq 0) 'No-matching-events is not a coverage gap'
+    $loadEvents = @(
+        [pscustomobject]@{ Id = 7; RecordId = 90; TimeCreated = $since.AddHours(4)
+            RawXml = '<Event><EventData><Data Name="Image">C:\Windows\System32\inetsrv\w3wp.exe</Data><Data Name="ImageLoaded">C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\a\b\App_Web_default.aspx.1d048950.bdd2djhb.dll</Data><Data Name="Hashes">SHA256=00</Data></EventData></Event>' }
+        [pscustomobject]@{ Id = 7; RecordId = 91; TimeCreated = $since.AddHours(4)
+            RawXml = '<Event><EventData><Data Name="Image">C:\Windows\System32\inetsrv\w3wp.exe</Data><Data Name="ImageLoaded">C:\Users\Public\Music\sspicli.dll</Data><Data Name="Signed">false</Data><Data Name="Hashes">SHA1=FFA12DB770EF4887CE6E2069B7556A895AF40C28</Data></EventData></Event>' }
+    )
+    foreach ($event in $loadEvents) { $event | Add-Member -MemberType ScriptMethod -Name ToXml -Value { $this.RawXml } }
+    $script:eventFixtures = $loadEvents
+    function Get-WinEvent {
+        [CmdletBinding()]
+        param([string]$ListLog, [string]$LogName, [switch]$Oldest, [int]$MaxEvents, [hashtable]$FilterHashtable, [string]$FilterXPath)
+        if ($ListLog) { return [pscustomobject]@{ IsEnabled = $true } }
+        if ($Oldest) { return [pscustomobject]@{ TimeCreated = $since.AddDays(-1) } }
+        $script:lastXPath = $FilterXPath
+        $script:eventFixtures | Select-Object -First $MaxEvents
+    }
+    $script:AppWebLoads = @{}
+    $script:sectionCount = 0; $script:gaps.Clear(); $script:collectorFindings.Clear()
+    Read-EventSource 'Synthetic-Sysmon' @(7) -OnlyImages @('C:\Windows\System32\inetsrv\w3wp.exe', 'C:\Windows\SysWOW64\inetsrv\w3wp.exe')
+    Assert-True ($script:lastXPath.Contains('EventID=7') -and $script:lastXPath.Contains("Data[@Name='Image']='C:\Windows\System32\inetsrv\w3wp.exe' or Data[@Name='Image']='C:\Windows\SysWOW64\inetsrv\w3wp.exe'")) 'Sysmon 7 query filters on IIS worker images'
+    Assert-True ($script:lastXPath.Contains("@SystemTime>='2026-12-08T00:00:00.0000000Z'")) 'Sysmon 7 query keeps the UTC time window'
+    Assert-True ($script:AppWebLoads.ContainsKey('app_web_default.aspx.1d048950.bdd2djhb') -and
+        @($script:AppWebLoads['app_web_default.aspx.1d048950.bdd2djhb'] | Where-Object { $_ -like '*Synthetic-Sysmon/90' }).Count -eq 1) 'Sysmon 7 App_Web load recorded with event location for .compiled correlation'
+    Assert-True (@($script:collectorFindings | Where-Object Rule -eq 'IIS-STAGING-MODULE-LOAD').Count -eq 1) 'Sysmon 7 staging-directory load is a finding'
+    Assert-True (@($script:collectorFindings | Where-Object Rule -eq 'REPORTED-INDICATOR').Count -eq 1) 'Sysmon 7 SHA-1 hash matched against register'
+    Assert-True (@($script:collectorFindings | Where-Object Location -eq 'Synthetic-Sysmon/90').Count -eq 0) 'Ordinary App_Web load is not reported on its own'
     Write-Host "PASS: $script:passed assertions. Synthetic tests only; Windows live collection requires separate validation."
 }
 finally {

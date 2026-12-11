@@ -145,6 +145,15 @@ if ($onWindows) {
 }
 Import-Module (Join-Path $PSScriptRoot 'NemesIIS.Hunting.psm1') -Force -ErrorAction Stop
 $indicators = @(Import-NemesIndicators (Join-Path $PSScriptRoot 'indicators\iocs.csv'))
+$hashLookup = @{ SHA256 = @{}; SHA1 = @{} }
+foreach ($ioc in $indicators) {
+    $algorithm = switch ($ioc.type) { 'sha256' { 'SHA256' } 'sha1' { 'SHA1' } default { $null } }
+    if (-not $algorithm) { continue }
+    $key = $ioc.value.ToLowerInvariant()
+    if (-not $hashLookup[$algorithm].ContainsKey($key)) { $hashLookup[$algorithm][$key] = [System.Collections.Generic.List[object]]::new() }
+    $hashLookup[$algorithm][$key].Add($ioc)
+}
+$hashAlgorithms = @(@('SHA256', 'SHA1') | Where-Object { $hashLookup[$_].Count -gt 0 })
 if ($ShowIndicators) { $indicators; return }
 $Since = $Since.ToUniversalTime()
 $Until = $Until.ToUniversalTime()
@@ -273,7 +282,7 @@ function Find-TextIoc {
 }
 
 function Read-EventSource {
-    param([string]$LogName, [int[]]$Ids)
+    param([string]$LogName, [int[]]$Ids, [string[]]$OnlyImages)
     try {
         $log = Get-WinEvent -ListLog $LogName
         if (-not $log.IsEnabled) { Add-Gap $LogName 'Event channel is disabled.'; return }
@@ -283,9 +292,16 @@ function Read-EventSource {
         }
     }
     catch { Add-Gap $LogName $_.Exception.Message; return }
-    $filter = @{ LogName = $LogName; Id = $Ids; StartTime = $Since; EndTime = $Until }
+    $query = @{ FilterHashtable = @{ LogName = $LogName; Id = $Ids; StartTime = $Since; EndTime = $Until } }
+    if ($OnlyImages) {
+        # Event log XPath supports only equality on event data, so exact image paths are listed.
+        $timeFilter = "TimeCreated[@SystemTime>='$($Since.ToString('o'))' and @SystemTime<='$($Until.ToString('o'))']"
+        $idFilter = ($Ids | ForEach-Object { "EventID=$_" }) -join ' or '
+        $imageFilter = ($OnlyImages | ForEach-Object { "Data[@Name='Image']='$($_.Replace("'", ''))'" }) -join ' or '
+        $query = @{ LogName = $LogName; FilterXPath = "*[System[($idFilter) and $timeFilter]] and *[EventData[$imageFilter]]" }
+    }
     $readErrors = @()
-    Get-WinEvent -FilterHashtable $filter -MaxEvents ($MaxEventsPerLog + 1) -ErrorAction SilentlyContinue -ErrorVariable readErrors |
+    Get-WinEvent @query -MaxEvents ($MaxEventsPerLog + 1) -ErrorAction SilentlyContinue -ErrorVariable readErrors |
         ForEach-Object {
             $script:sectionCount++
             if ($script:sectionCount -le $MaxEventsPerLog) {
@@ -311,6 +327,20 @@ function Read-EventSource {
                         $data['ObjectName'] -match '(?i)\\winsxs\\.*\\default\.aspx$') {
                         Add-Finding 'IIS-WINSXS-ACCESS' $location "Process=$($data['ProcessName']) Object=$($data['ObjectName']) AccessMask=$($data['AccessMask'])" -TimeUtc $time -SourceId 'field-effect'
                     }
+                }
+                elseif ($event.Id -eq 7) {
+                    $loaded = [string]$data['ImageLoaded']
+                    $load = Test-NemesImageLoad ([string]$data['Image']) $loaded
+                    if ($load -and $load.Kind -eq 'AppWeb') {
+                        # Ordinary compilation loads App_Web assemblies; keep them only to confirm .compiled hits.
+                        $key = $load.Assembly.ToLowerInvariant()
+                        if (-not $script:AppWebLoads.ContainsKey($key)) { $script:AppWebLoads[$key] = [System.Collections.Generic.List[string]]::new() }
+                        $script:AppWebLoads[$key].Add("$time $location")
+                    }
+                    elseif ($load) {
+                        Add-Finding 'IIS-STAGING-MODULE-LOAD' $location "Image=$($data['Image']) ImageLoaded=$loaded Signed=$($data['Signed']) Signature=$($data['Signature']) Hashes=$($data['Hashes'])" -TimeUtc $time -SourceId 'elastic-posthunt'
+                    }
+                    Find-TextIoc "$loaded $($data['Hashes'])" $location $time
                 }
                 else {
                     $text = ($data.Values | ForEach-Object { [string]$_ }) -join ' '
@@ -350,6 +380,7 @@ function Read-EventSource {
 }
 
 $discoveredWeb = [System.Collections.Generic.List[string]]::new()
+$script:AppWebLoads = @{}
 $discoveredLogs = [System.Collections.Generic.List[string]]::new()
 $discoveredLogs.Add((Join-Path $env:SystemDrive 'inetpub\logs\LogFiles'))
 # Many exploit attempts are rejected by HTTP.sys and only appear in HTTPERR.
@@ -416,6 +447,12 @@ Invoke-Section 'Current processes and TCP connections' {
 
 Invoke-Section 'Security process and file events' { Read-EventSource 'Security' @(4688, 4663) }
 Invoke-Section 'Sysmon process network file and DNS events' { Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(1, 3, 11, 22) }
+# Image loads are high-volume, so they get their own section and event cap.
+Invoke-Section 'Sysmon image loads by IIS workers' {
+    Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(7) -OnlyImages @(
+        (Join-Path $env:windir 'System32\inetsrv\w3wp.exe'),
+        (Join-Path $env:windir 'SysWOW64\inetsrv\w3wp.exe'))
+}
 Invoke-Section 'PowerShell script blocks' { Read-EventSource 'Microsoft-Windows-PowerShell/Operational' @(4104) }
 Invoke-Section 'PowerShell Core script blocks' { Read-EventSource 'PowerShellCore/Operational' @(4104) }
 Invoke-Section 'ASP.NET application errors' { Read-EventSource 'Application' @(1309) }
@@ -461,16 +498,43 @@ Invoke-Section 'File artifacts and optional SHA-256' {
             foreach ($rule in $rules) {
                 Add-Finding $rule.Rule $file.FullName "Size=$($file.Length) CreatedUtc=$($file.CreationTimeUtc.ToString('o')) ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Indicator $rule.Indicator -SourceId $rule.SourceId
             }
+            # .compiled records are small XML files; their content is matched as text and never executed.
+            if ($file.Extension -ieq '.compiled' -and $file.FullName -match '(?i)\\Temporary ASP\.NET Files\\') {
+                if ($file.Length -gt 1MB) { Add-Gap $file.FullName 'Compilation record over 1 MiB; content not inspected.' }
+                else {
+                    try {
+                        $stream = [System.IO.File]::Open($file.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+                            [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+                        try { $content = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8).ReadToEnd() }
+                        finally { $stream.Dispose() }
+                        $record = Test-NemesCompiledRecord $content
+                        if ($record) {
+                            $apiText = if ($record.Apis.Count) { $record.Apis -join ', ' } else { 'none' }
+                            $assemblyKey = ($record.Assembly -replace '(?i)\.dll$', '').ToLowerInvariant()
+                            $loadText = if ($assemblyKey -and $script:AppWebLoads.ContainsKey($assemblyKey)) {
+                                'LOADED by w3wp.exe (Sysmon 7): ' + ($script:AppWebLoads[$assemblyKey] -join '; ')
+                            }
+                            else { 'Load not observed (requires Sysmon 7 for w3wp.exe in the time window)' }
+                            Add-Finding 'FILE-COMPILED-INJECTION' $file.FullName "VB directive breakout in cached virtualPath; APIs=$apiText; Assembly=$($record.Assembly); $loadText; CreatedUtc=$($file.CreationTimeUtc.ToString('o')); VirtualPath=$($record.VirtualPath)" -Severity 'High' -SourceId 'elastic-posthunt'
+                        }
+                    }
+                    catch { Add-Gap $file.FullName $_.Exception.Message }
+                }
+            }
             if ($HashFiles) {
                 if ($file.Length -gt ($MaxHashMB * 1MB)) {
                     Add-Gap $file.FullName "Not hashed: exceeds MaxHashMB=$MaxHashMB."
                     continue
                 }
                 try {
-                    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-                    foreach ($ioc in @($indicators | Where-Object { $_.type -eq 'sha256' -and $_.value -eq $hash })) {
-                        $severity = if ($ioc.confidence -eq 'reported-malicious') { 'High' } else { 'Warning' }
-                        Add-Finding 'FILE-SHA256' $file.FullName $ioc.context $severity -Indicator $hash -SourceId $ioc.source_id
+                    # Hashes are looked up in prebuilt tables; SHA-1 is computed only if the register has SHA-1 entries.
+                    foreach ($algorithm in $hashAlgorithms) {
+                        $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm $algorithm).Hash.ToLowerInvariant()
+                        if (-not $hashLookup[$algorithm].ContainsKey($hash)) { continue }
+                        foreach ($ioc in $hashLookup[$algorithm][$hash]) {
+                            $severity = if ($ioc.confidence -eq 'reported-malicious') { 'High' } else { 'Warning' }
+                            Add-Finding "FILE-$algorithm" $file.FullName $ioc.context $severity -Indicator $hash -SourceId $ioc.source_id
+                        }
                     }
                 }
                 catch { Add-Gap $file.FullName $_.Exception.Message }
@@ -491,7 +555,7 @@ Invoke-Section 'File artifacts and optional SHA-256' {
             Add-Finding 'FILE-REPORTED-PATH' $ioc.value 'Reported artifact path exists; correlate hash and timeline.' -Indicator $ioc.value -SourceId $ioc.source_id
         }
     }
-    if (-not $HashFiles) { Add-Gap 'SHA-256' 'File hashing not requested. Use -HashFiles for bounded hashing of all enumerated files regardless of timestamps.' }
+    if (-not $HashFiles) { Add-Gap 'File hashes' 'File hashing not requested. Use -HashFiles for bounded SHA-256 and SHA-1 hashing of all enumerated files regardless of timestamps.' }
     Add-Gap 'File coverage' 'Only selected roots scanned; app-pool profile temp directories, System32, Temporary ASP.NET Files and other volumes require explicit ArtifactPath. Timestamps may be forged. No content or memory inspection.'
 }
 
@@ -542,6 +606,23 @@ Invoke-Section 'Run keys in loaded registry hives' {
     Add-Gap 'Registry' 'Only HKLM and currently loaded HKEY_USERS hives examined; unloaded user hives are not mounted.'
 }
 
+Invoke-Section 'Local accounts' {
+    # Acronis reports backdoor administrators named svc32 and svc_iis followed by six hex characters.
+    # Domain controllers have no local account database, so Get-LocalUser fails there.
+    try { $localUsers = @(Get-LocalUser -ErrorAction Stop) }
+    catch {
+        Add-Gap 'Local accounts' "Local accounts not enumerated (expected on domain controllers): $($_.Exception.Message)"
+        return
+    }
+    foreach ($user in $localUsers) {
+        $script:sectionCount++
+        if ($user.Name -match '^(?i:svc32|svc_iis[0-9a-f]{6})$') {
+            Add-Finding 'ACCOUNT-REPORTED-NAME' "Local user $($user.Name)" "Enabled=$($user.Enabled) LastLogon=$($user.LastLogon) PasswordLastSet=$($user.PasswordLastSet) SID=$($user.SID)" -SourceId 'acronis'
+        }
+    }
+    Add-Gap 'Local accounts' 'Only reported account names checked; Administrators group membership and domain accounts are not reviewed.'
+}
+
 Invoke-Section 'Defender exclusions' {
     try {
         $preference = Get-MpPreference
@@ -557,7 +638,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.2.0'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.4.0'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

@@ -12,11 +12,14 @@ function Import-NemesIndicators {
                 throw "Missing indicator column/value: $column"
             }
         }
-        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent')) {
+        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'sha1', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent')) {
             throw "Unsupported indicator type: $($row.type)"
         }
         if ($row.type -eq 'sha256' -and $row.value -notmatch '^[a-fA-F0-9]{64}$') {
             throw "Invalid SHA-256: $($row.value)"
+        }
+        if ($row.type -eq 'sha1' -and $row.value -notmatch '^[a-fA-F0-9]{40}$') {
+            throw "Invalid SHA-1: $($row.value)"
         }
         if ($row.type -eq 'ipv4') {
             $address = $null
@@ -47,26 +50,65 @@ function ConvertFrom-NemesUrlEncoding {
     return $Text
 }
 
-function Find-NemesTextIndicator {
-    param([AllowEmptyString()][string]$Text, [object[]]$Indicators)
+$script:TextMatcherSource = $null
+$script:TextMatchers = @()
+
+function Get-NemesTextMatcher {
+    param([object[]]$Indicators)
+    if ([object]::ReferenceEquals($script:TextMatcherSource, $Indicators)) { return $script:TextMatchers }
+    # One combined, compiled regex per pattern group keeps matching fast with hundreds of indicators.
+    $groups = [ordered]@{}
     foreach ($ioc in $Indicators) {
         $escaped = [regex]::Escape($ioc.value)
+        $group = $ioc.type
         $pattern = switch ($ioc.type) {
             'ipv4' { "(?<![0-9a-z_.])$escaped(?![0-9a-z_.])" }
             'domain' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'sha256' { "(?<![a-f0-9])$escaped(?![a-f0-9])" }
+            'sha1' { "(?<![a-f0-9])$escaped(?![a-f0-9])" }
             'filename' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'filepath' { "(?<![a-z0-9_.\\-])$escaped(?![a-z0-9_.\\-])" }
             'marker' { $escaped }
             'user_agent' { $escaped }
             'url' {
-                if ($ioc.role -eq 'staging-prefix') { $escaped }
+                if ($ioc.role -eq 'staging-prefix') { $group = 'url-prefix'; $escaped }
                 else { $escaped + '(?=$|[\s"''<>()\[\]{}])' }
             }
             default { $null }
         }
-        if ($pattern -and [regex]::IsMatch($Text, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
-            $ioc
+        if (-not $pattern) { continue }
+        if (-not $groups.Contains($group)) {
+            $groups[$group] = [pscustomobject]@{ Patterns = [System.Collections.Generic.List[object]]::new(); Lookup = @{} }
+        }
+        $groups[$group].Patterns.Add([pscustomobject]@{ Length = $ioc.value.Length; Pattern = $pattern })
+        $key = $ioc.value.ToLowerInvariant()
+        if (-not $groups[$group].Lookup.ContainsKey($key)) { $groups[$group].Lookup[$key] = [System.Collections.Generic.List[object]]::new() }
+        $groups[$group].Lookup[$key].Add($ioc)
+    }
+    $options = [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::Compiled -bor
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+    $matchers = foreach ($name in $groups.Keys) {
+        # Longest values first, so a longer indicator wins over a shorter one at the same position.
+        $alternatives = @($groups[$name].Patterns | Sort-Object Length -Descending | ForEach-Object { "(?:$($_.Pattern))" })
+        [pscustomobject]@{ Regex = [regex]::new(($alternatives -join '|'), $options); Lookup = $groups[$name].Lookup }
+    }
+    $script:TextMatchers = @($matchers)
+    $script:TextMatcherSource = $Indicators
+    return $script:TextMatchers
+}
+
+function Find-NemesTextIndicator {
+    param([AllowEmptyString()][string]$Text, [object[]]$Indicators)
+    if ([string]::IsNullOrEmpty($Text) -or -not $Indicators) { return }
+    $seen = @{}
+    foreach ($matcher in @(Get-NemesTextMatcher $Indicators)) {
+        foreach ($match in $matcher.Regex.Matches($Text)) {
+            $key = $match.Value.ToLowerInvariant()
+            if (-not $matcher.Lookup.ContainsKey($key)) { continue }
+            foreach ($ioc in $matcher.Lookup[$key]) {
+                $id = "$($ioc.type):$($ioc.value)"
+                if (-not $seen.ContainsKey($id)) { $seen[$id] = $true; $ioc }
+            }
         }
     }
 }
@@ -78,7 +120,7 @@ function Test-NemesRequest {
     $winsxs = $normalized -match '(?i)windows[/\\]winsxs[/\\].*default\.aspx'
     $quote = $normalized -match '[\u201c\u201d\uff02]'
     $separator = $normalized -match '\u2028'
-    $vb = $normalized -match '(?i)(shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell)'
+    $vb = $normalized -match '(?i)(shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell|reflection\.assembly|assembly\.load(file)?\b)'
     # Cookieless token such as /(X(A))/ followed by a '..' segment directly before '?' (stale query pointer).
     $cookieless = $normalized -match '(?i)/\([a-z]\([^)]*\)\)/'
     $staleQuery = $normalized -match '[/\\]\.\.\?'
@@ -103,7 +145,7 @@ function Test-NemesProcess {
             'IIS-SUSPICIOUS-CHILD'
         }
     }
-    if ($CommandLine -match '(?i)(NEMESIIS[-_]|__NEMESIIS_DONE__|ENDNMSS|ARTEX-P5-)') {
+    if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|ENDNMSS|ARTEX-P5-)') {
         'PROCESS-CAMPAIGN-MARKER'
     }
     if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys)') {
@@ -217,8 +259,8 @@ function Get-NemesFileRule {
             [pscustomobject]@{ Rule = 'FILE-REPORTED-NAME'; Indicator = $ioc.value; SourceId = $ioc.source_id }
         }
     }
-    if ($File.Name -match '^(?i:o_[a-z0-9]{6}\.txt|nmx_[a-f0-9]{8}\.txt|n\d{7,8}\.txt|KB\d+\.tmp|s\.b64)$') {
-        [pscustomobject]@{ Rule = 'FILE-OUTPUT-PIVOT'; Indicator = $File.Name; SourceId = 'huntress;esentire;field-effect' }
+    if ($File.Name -match '^(?i:o_[a-z0-9]{6}\.txt|nmx_[a-f0-9]{8}\.txt|nem_[a-f0-9]{8}\.txt|nms\d+\.txt|n\d{7,8}\.txt|KB\d+\.tmp|s\.b64)$') {
+        [pscustomobject]@{ Rule = 'FILE-OUTPUT-PIVOT'; Indicator = $File.Name; SourceId = 'huntress;esentire;field-effect;sophos;acronis' }
     }
     if ($WebRoot -and $File.Extension -match '^(?i:\.aspx|\.ashx|\.asmx|\.config)$' -and
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
@@ -228,6 +270,37 @@ function Get-NemesFileRule {
         $File.Name -match '^(?i:App_Web_.*\.dll|.*\.vb)$' -and
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
         [pscustomobject]@{ Rule = 'FILE-ASPNET-COMPILATION'; Indicator = ''; SourceId = 'coralogix' }
+    }
+}
+
+function Test-NemesCompiledRecord {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    # Port of Elastic's aspnet_vb_virtualpath_directive YARA rule for ASP.NET .compiled records:
+    # a quote-like character, ',<number>)' and a line separator inside virtualPath, i.e. a VB directive breakout.
+    $breakout = ' virtualPath="[^"]{0,4096}(&quot;|[\u201C\u201D\uFF02])[ \t]*(,|\uFF0C)[ \t]*[-+]?[0-9]+' +
+        '([sSiIlLdDfFrR%@!#]|&amp;)?[ \t]*(\)|\uFF09)[ \t]*([\u2028\u2029\u0085]|&#x[AD];){1,2}[ \t]*[A-Za-z_#:\[]'
+    if ($Text -notmatch $breakout) { return }
+    $apis = foreach ($api in @(
+            @('HTTP response API', '\b(HttpContext[ \t]*\.[ \t]*Current[ \t]*\.[ \t]*Response\b|Response[ \t]*\.[ \t]*(Write|Headers|AddHeader|End)\b)'),
+            @('Environment.MachineName', '\bEnvironment[ \t]*\.[ \t]*MachineName\b'),
+            @('Dns.GetHostName', '\bDns[ \t]*\.[ \t]*GetHostName\b'),
+            @('Process.Start', '\bProcess[ \t]*\.[ \t]*Start\b'))) {
+        if ($Text -match "(?i) virtualPath=`"[^`"]{0,4096}$($api[1])") { $api[0] }
+    }
+    $virtualPath = if ($Text -match ' virtualPath="([^"]{0,4096})"') { $Matches[1] } else { '' }
+    $assembly = if ($Text -match '<preserve\b[^>]*\sassembly="([^"<]*)"') { $Matches[1] } else { '' }
+    [pscustomobject]@{ VirtualPath = $virtualPath; Assembly = $assembly; Apis = @($apis) }
+}
+
+function Test-NemesImageLoad {
+    param([string]$Image, [AllowEmptyString()][string]$ImageLoaded)
+    if (($Image -split '[/\\]')[-1] -ine 'w3wp.exe') { return }
+    if ($ImageLoaded -match '(?i)[\\/]Temporary ASP\.NET Files[\\/].*[\\/](App_Web_[^\\/]+?)(\.dll)?$') {
+        [pscustomobject]@{ Kind = 'AppWeb'; Assembly = $Matches[1] }
+    }
+    elseif ($ImageLoaded -match '(?i)^[a-z]:\\(Users\\Public|Windows\\Temp|ProgramData\\(?!Microsoft\\)|Users\\[^\\]+\\AppData\\Local\\Temp)\\') {
+        # Modules loaded by the IIS worker from user-writable staging directories.
+        [pscustomobject]@{ Kind = 'StagingDirectory'; Assembly = '' }
     }
 }
 
@@ -253,4 +326,4 @@ function ConvertTo-NemesCsvSafeRecord {
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesRequest, Test-NemesProcess, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
-    ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord
+    ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad
