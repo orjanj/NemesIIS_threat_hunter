@@ -93,6 +93,19 @@ Also added: SecurityHQ's medium-confidence exploit source `45.136.184.135` (its 
 
 A SANS ISC diary reported a malware upload from one source IP, but the diary was behind a captcha and the address was seen only in a search snippet, so it is not imported.
 
+## SOCRadar staging-server investigation added 2026-12-11
+
+SOCRadar's report on a campaign against US government IIS servers was read via an Internet Archive copy, because the site returned HTTP 403. An external summary stated that SOCRadar's IP addresses were masked; the article's IoC table lists them in full, and all nine are imported.
+
+- **Network:** nine staging and payload servers, including two linked to ARTEX use and one to the Lattice C2 framework, plus a Lattice C2 panel.
+- **Files:** eleven SHA-256 values. Public privilege-escalation tools (EfsPotato, PrintSpoofer, PrintNotifyPotato, named-pipe impersonation tools) and the public `nemesiis.py` exploit are **correlation**; the operator's webshell dropper and exploit variant are reported-malicious.
+- **Host artifacts:** hidden webshell, loader DLLs and staging files at exact paths; names are random per host, so the hunter also flags hidden pages and `.q7x` files in web roots.
+- **Webshell persistence:** `web.config` changes registering `.q7x` as an ASP.NET page, so shells do not end in `.aspx`. The hunter reports any non-standard extension mapped to `PageBuildProvider` or `PageHandlerFactory`.
+- **IIS logs:** webshell requests carrying `p=` with `c=whoami`, `c=host` or `c=mk`, and the public PoC User-Agent (already present).
+- **Not imported:** the generic response strings `WOK`, `NOAUTO`, `VK=` and `DK=`, which would produce false positives. The response header `X-NemesIIS` is added as a marker.
+
+IIS2Bleed (CVE-2026-145705) scanning reported by Previdian via The Hacker News concerns a separate vulnerability and is not imported.
+
 ## Request-layer behaviors
 
 Sources: Huntress, eSentire, Elastic, Unit 42, Corelight, Coralogix.

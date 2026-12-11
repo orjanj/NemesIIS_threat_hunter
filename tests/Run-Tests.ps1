@@ -177,6 +177,40 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     $markerFile = Join-Path $temporary 'KB123456.tmp'
     '' | Set-Content $markerFile
     Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Reported temporary output filename'
+    $q7x = Join-Path $temporary 'a1b2.q7x'
+    'x' | Set-Content $q7x
+    Assert-True (@(Get-NemesFileRule (Get-Item $q7x) $true $since $iocs).Rule -contains 'FILE-REPORTED-EXTENSION') '.q7x page in web root'
+    Assert-True (@(Get-NemesFileRule (Get-Item $q7x) $false $since $iocs).Count -eq 0) '.q7x outside web roots is not flagged'
+    $hiddenShell = Join-Path $temporary 'z213807ede9.aspx'
+    'x' | Set-Content $hiddenShell
+    $hiddenItem = Get-Item $hiddenShell
+    $hiddenItem.Attributes = $hiddenItem.Attributes -bor [System.IO.FileAttributes]::Hidden
+    $hiddenItem.Refresh()
+    if ($hiddenItem.Attributes -band [System.IO.FileAttributes]::Hidden) {
+        Assert-True (@(Get-NemesFileRule $hiddenItem $true $since $iocs).Rule -contains 'FILE-HIDDEN-WEB') 'Hidden page in web root'
+    }
+    $plainShell = Join-Path $temporary 'plain.aspx'
+    'x' | Set-Content $plainShell
+    Assert-True (@(Get-NemesFileRule (Get-Item $plainShell) $true $since $iocs).Rule -notcontains 'FILE-HIDDEN-WEB') 'Visible page is not reported as hidden'
+    $maliciousConfig = @'
+<configuration><system.web><compilation><buildProviders>
+  <add extension=".q7x" type="System.Web.Compilation.PageBuildProvider" />
+</buildProviders></compilation></system.web>
+<system.webServer><handlers>
+  <add name="q7x" path="*.q7x" verb="*" type="System.Web.UI.PageHandlerFactory" />
+  <add name="odd" verb="*" type="System.Web.UI.PageHandlerFactory" path="*.zz9" />
+</handlers></system.webServer></configuration>
+'@
+    $extensions = @(Get-NemesWebConfigPageExtension $maliciousConfig)
+    Assert-True ($extensions.Count -eq 2 -and $extensions -contains 'q7x' -and $extensions -contains 'zz9') 'web.config non-standard page extensions, attribute order independent'
+    $normalConfig = '<handlers><add name="aspx" path="*.aspx" verb="*" type="System.Web.UI.PageHandlerFactory" /><add path="*.axd" type="System.Web.Handlers.AssemblyResourceLoader" /></handlers><buildProviders><add extension=".aspx" type="System.Web.Compilation.PageBuildProvider" /></buildProviders>'
+    Assert-True (@(Get-NemesWebConfigPageExtension $normalConfig).Count -eq 0) 'Standard web.config page handlers are not flagged'
+    Assert-True (@(Get-NemesWebConfigPageExtension '<add path="*.q7x" type="System.Web.StaticFileHandler" />').Count -eq 0) 'Non-page handler for an odd extension is not flagged'
+    Assert-True (@(Test-NemesRequest '/uploads/a.aspx?p=s3cret&c=whoami') -contains 'IIS-WEBSHELL-REQUEST') 'Webshell password and command parameters'
+    Assert-True (@(Test-NemesRequest '/uploads/a.aspx?c=mk&p=x') -contains 'IIS-WEBSHELL-REQUEST') 'Webshell parameters in any order'
+    Assert-True (@(Test-NemesRequest '/search.aspx?c=whoami').Count -eq 0) 'Command parameter without password is not flagged'
+    Assert-True (@(Test-NemesRequest '/app/z1.q7x?') -contains 'IIS-WEBSHELL-REQUEST') 'Request to .q7x page'
+    Assert-True (@(Test-NemesRequest '/catalog/c=hostname?p=1&c=hosts').Count -eq 0) 'Similar but different command values are not flagged'
     $nem = Join-Path $temporary 'nem_0a1b2c3d.txt'
     '' | Set-Content $nem
     Assert-True (@(Get-NemesFileRule (Get-Item $nem) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Sophos nem_ output file'

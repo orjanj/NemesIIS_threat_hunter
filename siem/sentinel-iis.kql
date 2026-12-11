@@ -12,12 +12,15 @@ W3CIISLog
     VBCode = Request matches regex @"shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell",
     Cookieless = Request matches regex @"/\([a-z]\([^)]*\)\)/",
     StaleQuery = Request matches regex @"[/\\]\.\.\?",
-    ExploitClient = tolower(csUserAgent) has_any ("nemesiis-cve-2026-142748-poc", "nemesiis-auditor/1.0")
+    ExploitClient = tolower(csUserAgent) has_any ("nemesiis-cve-2026-142748-poc", "nemesiis-auditor/1.0"),
+    WebshellCommand = (Request matches regex @"[?&]p=" and Request matches regex @"[?&]c=(whoami|host|mk)(&|$)")
+        or Request matches regex @"\.q7x(\?|$)"
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
-    or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient
+    or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
 | extend HuntReason = case(
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     ExploitClient, "Reported exploit-client User-Agent; authorized testing can match",
+    WebshellCommand, "Reported webshell password/command parameters or .q7x page (SOCRadar)",
     WinSxS, "WinSxS path pivot only",
     "Cookieless-session rewrite shape; probing or partial chain")
 | project TimeGenerated, Computer, cIP, csMethod, csUriStem, csUriQuery,

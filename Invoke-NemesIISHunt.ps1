@@ -498,6 +498,22 @@ Invoke-Section 'File artifacts and optional SHA-256' {
             foreach ($rule in $rules) {
                 Add-Finding $rule.Rule $file.FullName "Size=$($file.Length) CreatedUtc=$($file.CreationTimeUtc.ToString('o')) ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Indicator $rule.Indicator -SourceId $rule.SourceId
             }
+            # web.config files are read as text to find non-standard extensions compiled as ASP.NET pages.
+            if ($file.Name -ieq 'web.config' -and $root -in $webRoots) {
+                if ($file.Length -gt 1MB) { Add-Gap $file.FullName 'web.config over 1 MiB; handler registrations not inspected.' }
+                else {
+                    try {
+                        $stream = [System.IO.File]::Open($file.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+                            [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+                        try { $configText = [System.IO.StreamReader]::new($stream, $true).ReadToEnd() }
+                        finally { $stream.Dispose() }
+                        foreach ($extension in @(Get-NemesWebConfigPageExtension $configText)) {
+                            Add-Finding 'WEBCONFIG-PAGE-EXTENSION' $file.FullName "Extension .$extension is compiled or handled as an ASP.NET page; ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Severity $(if ($extension -eq 'q7x') { 'High' } else { 'Warning' }) -Indicator ".$extension" -SourceId 'socradar'
+                        }
+                    }
+                    catch { Add-Gap $file.FullName $_.Exception.Message }
+                }
+            }
             # .compiled records are small XML files; their content is matched as text and never executed.
             if ($file.Extension -ieq '.compiled' -and $file.FullName -match '(?i)\\Temporary ASP\.NET Files\\') {
                 if ($file.Length -gt 1MB) { Add-Gap $file.FullName 'Compilation record over 1 MiB; content not inspected.' }

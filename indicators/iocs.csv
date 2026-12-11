@@ -696,3 +696,35 @@ domain,downlsrv.com,payload-host,correlation,sophos-csv,Host of a URL in the Sop
 ipv4,81.22.193.248,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
 ipv4,185.23.253.98,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
 ipv4,217.138.201.140,payload-host,correlation,sophos-csv,Host of a URL in the Sophos IoC list; role not specified
+ipv4,198.211.100.122,staging,reported-malicious,socradar,NemesIIS staging and payload server on ports 80 8000 8080
+ipv4,167.104.97.64,staging,reported-malicious,socradar,NemesIIS staging server on port 8000
+ipv4,89.117.1.152,staging,reported-malicious,socradar,NemesIIS staging server on port 8095
+ipv4,138.68.41.165,staging,reported-malicious,socradar,NemesIIS staging server on port 18089; US federal targeting and ARTEX use
+ipv4,168.144.139.48,staging,reported-malicious,socradar,NemesIIS staging server on port 8899; US federal targeting and ARTEX use
+ipv4,85.155.149.11,staging,reported-malicious,socradar,NemesIIS staging server on ports 8080 8123
+ipv4,103.124.107.147,staging,reported-malicious,socradar,NemesIIS staging server on port 8000
+ipv4,47.97.105.84,staging,reported-malicious,socradar,NemesIIS staging server on port 80; Lattice C2 payloads
+ipv4,47.111.107.38,c2,reported-malicious,socradar,Lattice C2 panel on port 8445
+sha256,86c594cadd28bae02a1e24e70b1de54e0858cd0cdc6f54047fba80a5924ed60b,privilege-escalation,correlation,socradar,EfsPotato.exe; public dual-use tool
+sha256,8524fbc0d73e711e69d60c64f1f1b7bef35c986705880643dd4d5e17779e586d,privilege-escalation,correlation,socradar,ps64.exe (PrintSpoofer x64); public dual-use tool
+sha256,be02ad3f4d5a213a1e081ed5760cc0f062dc1cd60d259c45cde1b02f3d934bf4,privilege-escalation,correlation,socradar,psp2.bin (PrintSpoofer .NET port)
+sha256,95b115038debcff42c6fe6cf1a89e4072b3e03f360ef62460cffcf7f5f4bdda7,privilege-escalation,correlation,socradar,pnp46.exe (PrintNotifyPotato); public dual-use tool
+sha256,162e733b7faacddeb01319ad7a35c05aca5954a2832e1b23aad39ec49f6138b2,privilege-escalation,correlation,socradar,i4610_pnp.dll / i4610_PNP360.dll (PNP360)
+sha256,5291c6505d50e3d5797084929f250adddcc36f926bbe1bcf56af46c3bdae513c,privilege-escalation,correlation,socradar,mrsx.exe named pipe impersonation tool
+sha256,32265dba6092b3a07215cf747b4b74b5102c71121dbc517b536d1c8a2dc6e067,privilege-escalation,correlation,socradar,d.exe named pipe impersonation tool
+sha256,feddb10673b1a06b53de61fd871c66f13b199244ad3a58686a4d834674837838,webshell-dropper,reported-malicious,socradar,payload.ps1 webshell dropper
+sha256,b6d9d835f6ea5310e6c4d6766cead7645f87d07ea65050ac0e2ba9f5817321e7,exploit,reported-malicious,socradar,poc_v3.py operator exploit variant
+sha256,2b7b145985ecffb2c57b965d5fb3efc2fa5f96f2246bdd6226921cf132812117,exploit,correlation,socradar,nemesiis.py public exploit tool; authorized testing can match
+filepath,C:\inetpub\wwwroot\z213807ede9.aspx,webshell,correlation,socradar,Hidden webshell; names are random per host
+filepath,C:\Windows\Temp\gp.txt,staging,correlation,socradar,GodPotato staging artifact
+filepath,C:\Windows\Temp\psp2.bin,privilege-escalation,correlation,socradar,PrintSpoofer .NET port
+filepath,C:\Windows\Temp\w1,staging,correlation,socradar,Reported staging artifact
+filepath,C:\ProgramData\e4241.dll,loader,correlation,socradar,Reported loader DLL
+filepath,C:\Windows\Temp\e4241.dll,loader,correlation,socradar,Reported loader DLL
+filepath,C:\ProgramData\MsEdge4435\UD8.dll,loader,correlation,socradar,DLL in folder named like a browser component
+filepath,C:\inetpub\wwwroot\bin\p4144.bin,payload,correlation,socradar,Payload in web application bin folder
+filepath,C:\inetpub\wwwroot\psp4144.bin,payload,correlation,socradar,Payload in web root
+filename,pnp4409x.b64,payload,correlation,socradar,Base64 payload beside UD8.dll
+filename,mrsx.exe,privilege-escalation,correlation,socradar,Named pipe impersonation tool
+filename,pnp46.exe,privilege-escalation,correlation,socradar,PrintNotifyPotato
+marker,X-NemesIIS,execution-check,correlation,socradar,Response header set by exploit variants

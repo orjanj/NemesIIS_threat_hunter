@@ -133,6 +133,12 @@ function Test-NemesRequest {
     elseif ($cookieless -and ($staleQuery -or $separator -or $quote -or $vb)) {
         'IIS-REQUEST-COOKIELESS'
     }
+    # SOCRadar: webshell requests carry a password (p=) and a command such as c=whoami, c=host or c=mk,
+    # and may target pages with the custom .q7x extension.
+    elseif (($normalized -match '(?i)[?&]p=[^&]*' -and $normalized -match '(?i)[?&]c=(whoami|host|mk)(&|$)') -or
+        $normalized -match '(?i)\.q7x(\?|$)') {
+        'IIS-WEBSHELL-REQUEST'
+    }
 }
 
 function Test-NemesProcess {
@@ -230,7 +236,7 @@ function Read-NemesW3CLog {
             foreach ($rule in @(Test-NemesRequest $request)) {
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
-                    Evidence = $line; Indicator = ''; SourceId = 'huntress;esentire;elastic'
+                    Evidence = $line; Indicator = ''; SourceId = $(if ($rule -eq 'IIS-WEBSHELL-REQUEST') { 'socradar' } else { 'huntress;esentire;elastic' })
                 }
             }
             foreach ($ioc in @(Find-NemesTextIndicator -Text (ConvertFrom-NemesUrlEncoding $line) -Indicators $Indicators)) {
@@ -266,6 +272,14 @@ function Get-NemesFileRule {
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
         [pscustomobject]@{ Rule = 'FILE-RECENT-WEB'; Indicator = ''; SourceId = 'field-effect' }
     }
+    # SOCRadar: password-gated webshells marked hidden, and .q7x pages registered through web.config.
+    if ($WebRoot -and $File.Extension -match '^(?i:\.aspx|\.ashx|\.asmx|\.q7x)$' -and
+        ($File.Attributes -band [System.IO.FileAttributes]::Hidden)) {
+        [pscustomobject]@{ Rule = 'FILE-HIDDEN-WEB'; Indicator = ''; SourceId = 'socradar' }
+    }
+    if ($WebRoot -and $File.Extension -ieq '.q7x') {
+        [pscustomobject]@{ Rule = 'FILE-REPORTED-EXTENSION'; Indicator = '.q7x'; SourceId = 'socradar' }
+    }
     if ($File.FullName -match '(?i)[\\/]Temporary ASP\.NET Files[\\/]' -and
         $File.Name -match '^(?i:App_Web_.*\.dll|.*\.vb)$' -and
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
@@ -290,6 +304,25 @@ function Test-NemesCompiledRecord {
     $virtualPath = if ($Text -match ' virtualPath="([^"]{0,4096})"') { $Matches[1] } else { '' }
     $assembly = if ($Text -match '<preserve\b[^>]*\sassembly="([^"<]*)"') { $Matches[1] } else { '' }
     [pscustomobject]@{ VirtualPath = $virtualPath; Assembly = $assembly; Apis = @($apis) }
+}
+
+function Get-NemesWebConfigPageExtension {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    # Extensions mapped to the ASP.NET page compiler or handler other than the standard page types.
+    $standard = @('aspx', 'ascx', 'ashx', 'asmx', 'master', 'svc', 'axd', 'cshtml', 'vbhtml', 'asax', 'skin', 'browser', 'sitemap', 'resx', 'resources', 'soap', 'rem', 'xamlx', 'xoml')
+    $found = [System.Collections.Generic.List[string]]::new()
+    $patterns = @(
+        '<add\b[^>]*\bextension\s*=\s*"\.([a-z0-9_]+)"[^>]*\bPageBuildProvider\b',
+        '<add\b[^>]*\bPageBuildProvider\b[^>]*\bextension\s*=\s*"\.([a-z0-9_]+)"',
+        '<add\b[^>]*\bpath\s*=\s*"\*\.([a-z0-9_]+)"[^>]*\bPageHandlerFactory\b',
+        '<add\b[^>]*\bPageHandlerFactory\b[^>]*\bpath\s*=\s*"\*\.([a-z0-9_]+)"')
+    foreach ($pattern in $patterns) {
+        foreach ($match in [regex]::Matches($Text, $pattern, [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
+            $extension = $match.Groups[1].Value.ToLowerInvariant()
+            if ($extension -notin $standard -and -not $found.Contains($extension)) { $found.Add($extension) }
+        }
+    }
+    return $found.ToArray()
 }
 
 function Test-NemesImageLoad {
@@ -326,4 +359,5 @@ function ConvertTo-NemesCsvSafeRecord {
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesRequest, Test-NemesProcess, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
-    ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad
+    ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
+    Get-NemesWebConfigPageExtension

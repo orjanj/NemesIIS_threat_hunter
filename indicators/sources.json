@@ -42,5 +42,7 @@
   {"id":"sophos-csv","url":"https://raw.githubusercontent.com/sophoslabs/IoCs/master/NemesIIS_IOCs_Dec2026.csv","reviewed":"2026-12-11","status":"Read; curated import. Role-less telemetry rows are correlation; placeholders, link-local, documentation and path-less URLs excluded; URL hosts added as correlation; command_line rows not imported"},
   {"id":"securityhq","url":"https://www.securityhq.com/adversary-labs/nemesiis-exploited-in-the-wild-analysis-of-an-iis-compromise/","reviewed":"2026-12-11","status":"Read; exploit-source IPs, .compiled/WinSxS guidance and KQL rules"},
   {"id":"unit42-update","url":"https://unit42.paloaltonetworks.com/nemesiis-cve-2026-142748/","reviewed":"2026-12-11","status":"Read Dec 11 update; reflective .NET loader behavior; no new IoC values in page text"},
-  {"id":"sans-isc","url":"https://isc.sans.edu/diary/33602","reviewed":"2026-12-11","status":"Blocked by captcha; source IP seen only in a search snippet was not imported"}
+  {"id":"sans-isc","url":"https://isc.sans.edu/diary/33602","reviewed":"2026-12-11","status":"Blocked by captcha; source IP seen only in a search snippet was not imported"},
+  {"id":"socradar","url":"https://socradar.io/blog/us-government-exploitation-nemesiis-cve-2026-142748/","reviewed":"2026-12-11","status":"Direct fetch HTTP 403; read via Internet Archive copy. Full IoC table imported: staging servers, tool hashes, host artifacts, .q7x handler and webshell parameters. Generic response strings (WOK, NOAUTO, VK=, DK=) not imported"},
+  {"id":"thehackernews-iis2bleed","url":"https://thehackernews.com/2026/12/hackers-begin-probing-microsoft.html","reviewed":"2026-12-11","status":"Not reviewed for import; concerns IIS2Bleed (CVE-2026-145705), which this register keeps separate from NemesIIS"}
 ]
