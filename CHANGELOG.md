@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.4.0 - 2026-12-11
+
+- Read Sysmon event 7 for `w3wp.exe` only, using an XPath query filter. Report modules loaded from user-writable staging directories, and state in `.compiled` findings whether the linked `App_Web_*` assembly was loaded.
+- Add a `sha1` indicator type. `-HashFiles` now also computes SHA-1 when the register contains SHA-1 values, using prebuilt lookup tables.
+- Replace per-indicator regex matching with one compiled regex per indicator type, so text matching stays fast with hundreds of indicators.
+- Import a curated copy of Sophos' NemesIIS IoC list and SecurityHQ's additional exploit source; add `NEMESIISEND9F3A`, `nem_<8 hex>.txt` and `nms<digits>.txt` output pivots and reflective-loader request markers.
+- Add SOCRadar's staging-server indicators (9 IPv4, 11 SHA-256, host artifacts and the `X-NemesIIS` header marker).
+- Detect `.q7x` pages, hidden pages in web roots, `web.config` files that register non-standard extensions as ASP.NET pages, and webshell requests with `p=` plus `c=whoami`/`c=host`/`c=mk`. The Sentinel IIS query also covers the webshell requests.
+- Register 729 indicators in total. Document curation and exclusions in `IOCS.md` and `sources.json`.
+
+## 1.3.0 - 2026-12-11
+
+- Added a content check for ASP.NET `.compiled` records in Temporary ASP.NET Files, ported from Elastic's VB directive-breakout YARA rule. Hits are `High` findings with the linked `App_Web_*` assembly and API annotations, and work without IIS logs.
+- Added a local-account check for the `svc32` and `svc_iis<6 hex>` backdoor administrators reported by Acronis.
+- Added process markers `__NEM_` (MyCERT), `__NO_WEBCONFIG__` (Elastic), `NEMESIISvbs` (Symantec), and `NEM_C2`/`nemesis_part_` (Acronis).
+- Added 89 source-verified indicators from Elastic, Blackpoint, Acronis, Symantec and MyCERT: 45 IPv4, 10 domains, 24 SHA-256, plus file paths, a filename and markers.
+- Recorded reviewed, unavailable and excluded sources and values in `sources.json` and `IOCS.md`.
+
 ## 1.2.0 - 2026-12-10
 
 - Added 15 exploit-source IPv4 indicators: 10 from Previdian's primary honeypot report, 4 Defused Cyber addresses available only via RedEye (weaker provenance, documented), and 1 from Coralogix/Snowbit.

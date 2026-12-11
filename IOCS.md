@@ -10,7 +10,7 @@ CSV columns:
 
 | Column | Meaning |
 | --- | --- |
-| `type` | `ipv4`, `domain`, `url`, `sha256`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent` |
+| `type` | `ipv4`, `domain`, `url`, `sha256`, `sha1`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent` |
 | `value` | Literal refanged value, not a regular expression |
 | `role` | Publisher-reported role or correlation purpose |
 | `confidence` | Interpretation category below, not a numerical certainty score |
@@ -69,6 +69,43 @@ Exploit-client User-Agents (Previdian): `nemesiis-cve-2026-142748-poc` (the publ
 
 An unverified secondary report circulated these four Defused addresses with a Twitter mirror as its only citation; that mirror contained no IP addresses. The register cites the RedEye article instead, which was the only located text containing them.
 
+## Post-exploitation infrastructure added 2026-12-11
+
+From primary reports by Elastic Security Labs (post-exploitation hunting), Blackpoint Cyber, Acronis TRU and Symantec. Every added value was checked programmatically against the text of the article it is attributed to.
+
+- **Elastic:** payload hosts for loader chains (`186.240.199.73`, `177.231.251.14`, `130.12.182.25`, `69.48.229.90`, `144.208.127.163`, `162.35.108.23`, `182.255.88.100`, `2.57.122.129`, `149.104.111.81`), `localaiphotoshop.com`, a specific IPFS gateway subdomain, eleven payload hashes (six of them blocked from executing) and the `__NO_WEBCONFIG__` marker.
+- **Blackpoint:** 17 exploit-source addresses and the FleetAgent V8 / `avkiller_2d.zip` hashes.
+- **Acronis:** operator exploit sources, C2 for an infostealer, the PsRun loader and WDSEnum side-loading, `nms` collector relays, miner and driver hashes, and backdoor account names.
+- **Symantec:** PowerShell stager and c2py implant infrastructure and hashes, plus three scanner addresses.
+
+Blackpoint lists exploit-source IPs without per-address context, so they are **correlation** only. BYOVD driver hashes are correlation or legitimate-binary because vulnerable signed drivers are not malicious by themselves. `un.info.np` is probably a compromised legitimate site.
+
+## Sophos IoC list and further reporting added 2026-12-11
+
+The register imports a curated copy of Sophos' [NemesIIS IoC CSV](https://github.com/sophoslabs/IoCs/blob/master/NemesIIS_IOCs_Dec2026.csv) as source `sophos-csv`:
+
+- Rows Sophos notes only as "From Sophos telemetry" have no stated role. They are **correlation**, not reported-malicious, because the list mixes exploit sources, payload hosts and likely compromised legitimate sites (for example a government subdomain and several small-business domains).
+- SHA-1 hashes are imported with their Sophos notes. Dual-use tools (Potato privilege-escalation tools, MeshAgent, gs-netcat) are correlation.
+- Full URLs with a path are imported as literal URLs. Their non-shared hosts are also added as correlation host indicators, because the hunter's text matching and most SIEM network tables see hosts rather than full URLs.
+- **Not imported:** placeholder URLs (`<x>`, `<victim site>`, `{...}`, truncated `...`), the link-local cloud metadata address, documentation-range addresses (`192.0.2.0/24`), path-less URLs, hosts of shared services (Pastebin, GitHub, catbox, filebin, temp.sh, tmpfiles, webhook.site), and the two `command_line` rows, whose behaviors are already covered by markers and process rules.
+
+Also added: SecurityHQ's medium-confidence exploit source `45.136.184.135` (its high-confidence address was already present), and Sophos' `NEMESIISEND9F3A` marker with `nem_<8 hex>.txt` output files. Unit 42's December 11 update describes reflective .NET loaders (`Reflection.Assembly.Load`, `Assembly.LoadFile`) carried in the exploit request; these are now VB-code evidence in the request rule.
+
+A SANS ISC diary reported a malware upload from one source IP, but the diary was behind a captcha and the address was seen only in a search snippet, so it is not imported.
+
+## SOCRadar staging-server investigation added 2026-12-11
+
+SOCRadar's report on a campaign against US government IIS servers was read via an Internet Archive copy, because the site returned HTTP 403. An external summary stated that SOCRadar's IP addresses were masked; the article's IoC table lists them in full, and all nine are imported.
+
+- **Network:** nine staging and payload servers, including two linked to ARTEX use and one to the Lattice C2 framework, plus a Lattice C2 panel.
+- **Files:** eleven SHA-256 values. Public privilege-escalation tools (EfsPotato, PrintSpoofer, PrintNotifyPotato, named-pipe impersonation tools) and the public `nemesiis.py` exploit are **correlation**; the operator's webshell dropper and exploit variant are reported-malicious.
+- **Host artifacts:** hidden webshell, loader DLLs and staging files at exact paths; names are random per host, so the hunter also flags hidden pages and `.q7x` files in web roots.
+- **Webshell persistence:** `web.config` changes registering `.q7x` as an ASP.NET page, so shells do not end in `.aspx`. The hunter reports any non-standard extension mapped to `PageBuildProvider` or `PageHandlerFactory`.
+- **IIS logs:** webshell requests carrying `p=` with `c=whoami`, `c=host` or `c=mk`, and the public PoC User-Agent (already present).
+- **Not imported:** the generic response strings `WOK`, `NOAUTO`, `VK=` and `DK=`, which would produce false positives. The response header `X-NemesIIS` is added as a marker.
+
+IIS2Bleed (CVE-2026-145705) scanning reported by Previdian via The Hacker News concerns a separate vulnerability and is not imported.
+
 ## Request-layer behaviors
 
 Sources: Huntress, eSentire, Elastic, Unit 42, Corelight, Coralogix.
@@ -100,6 +137,9 @@ Sources: Huntress, Rapid7, CrowdStrike, Field Effect, eSentire.
 | New web pages/handlers/configuration in actual web roots | Check all applications and virtual directories, not only the default site. Legitimate deployments produce false positives; timestamps may be forged. |
 | Application event 1309 with *Cannot use a leading .. to exit above the top directory* | Coralogix: injected code runs before ASP.NET throws this error, so a hit does not mean the attempt failed. Treat as potential compromise. |
 | New `App_Web_*.dll` or `.vb` files in Temporary ASP.NET Files | Coralogix: in-process exploitation leaves compilation artifacts even without child processes. Normal first-request compilation also creates them. |
+| Sysmon 7: `w3wp.exe` loads a module from `C:\Users\Public`, `C:\Windows\Temp`, non-Microsoft `C:\ProgramData` or a user `Temp` directory | Elastic and Symantec report side-loaded DLLs (for example `sspicli.dll`, `WINMM.dll`) in such directories. Requires Sysmon 7 to be logged for `w3wp.exe`. |
+| `.compiled` record whose `virtualPath` contains a quote-like character, `,<number>)` and a line separator | Elastic: VB directive breakout preserved in the ASP.NET compilation cache, detectable without IIS logs. Lab result 8 of 8 exploit artifacts and 0 of 8 benign controls; not a production false-positive estimate. Preserve the record and its linked assembly before clearing the cache. An empty result after cache cleanup is inconclusive. |
+| Local users `svc32` or `svc_iis<6 hex>` | Acronis: backdoor administrator accounts. Name match only. |
 
 Security 4688 needs process-creation auditing, and its command line needs the separate command-line inclusion policy. Sysmon must have captured the relevant event types before the incident. Lack of those logs cannot be repaired by running the script later.
 
@@ -123,6 +163,10 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 - **No guessed repairs:** Rapid7's malformed `38.91.107.[.]112` is not normalized by deleting the extra dot. The valid `38.91.107.112` row is independently sourced to eSentire.
 - Rapid7 lists `67.220.7.79`; eSentire lists `67.220.72.79`. Both literal values are preserved separately with source context; neither is silently substituted. Coralogix's independent list also contains `67.220.72.79`, which supports eSentire's value, but `67.220.7.79` is retained because it is still printed by Rapid7.
 - Generic proof-of-execution strings such as `NEMESIIS` and `RCE:` are not added as standalone markers; the more specific campaign markers already in the register cover them with fewer false positives.
+- Symantec prints `38.33.37.165:30858` once, but lists `38.33.137.165:30858` elsewhere in the same article. The variant is treated as a probable misprint and excluded rather than added as a separate address.
+- Elastic places `sspicli.dll` "into C:\Users\Public\Music" without giving the combined path, and `sspicli.dll` is a standard Windows DLL name. Neither a path nor a filename row is added; the context is kept on the payload-host IP.
+- Reported CIDR ranges (for example a shared /16 or /24) are context only and are not converted into indicators.
+- CVE-2026-105519 and IIS2Bleed are separate vulnerabilities. Indicators specific to them are not imported.
 - The Huntress CSV includes `watchtowr[.]com` without a role explaining its inclusion. It is **excluded** from detection indicators, not labeled malicious.
 - Truncated/path-pattern rows such as Huntress's `C:\Windows\TEMP\o_[6` are not treated as exact file paths. Documented patterns are implemented separately.
 - Bitdefender's `38.33.129.162` and `38.33.135.99` infrastructure was observed on SQL Servers **without IIS**. It is excluded from this NemesIIS-focused register.
@@ -144,3 +188,5 @@ This review did not establish new primary NemesIIS IoCs from every domain in the
 To update: read the primary report, validate literal value/type, distinguish observed from blocked/attempted delivery, retain shared-service/scanner cautions, add a resolvable source ID, run the tests and record the review in the changelog.
 
 A second review on 2026-12-10 checked an external summary report and its listed sources. It added Previdian, RedEye and Coralogix indicators and Corelight/Coralogix behaviors. Cycode returned HTTP 403, and the CSA and Cal OES PDFs were not text-extractable, so no indicators are attributed to them.
+
+A third review on 2026-12-11 followed up four further summary reports. Check Point (empty response), SentinelOne (HTTP 429) and CERT-EU (connection failed) could not be read. Bitdefender, WaterISAC and CyberXTron contained no new values. SANS ISC was not reviewed because the cited diary URL was invalid.
