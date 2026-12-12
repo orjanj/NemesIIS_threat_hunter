@@ -328,6 +328,12 @@ function Read-EventSource {
                         Add-Finding 'IIS-WINSXS-ACCESS' $location "Process=$($data['ProcessName']) Object=$($data['ObjectName']) AccessMask=$($data['AccessMask'])" -TimeUtc $time -SourceId 'field-effect'
                     }
                 }
+                elseif ($event.Id -eq 1001 -and $LogName -eq 'System') {
+                    $text = ($data.Values | ForEach-Object { [string]$_ }) -join ' '
+                    if ($text -match '(?i)\b0x0{0,8}(3b|12e)\b') {
+                        Add-Finding 'IIS2BLEED-BUGCHECK' $location "Bugcheck consistent with the IIS2Bleed crash path; many other causes exist. $text" -TimeUtc $time -SourceId 'iis2bleed;equixly'
+                    }
+                }
                 elseif ($event.Id -eq 7) {
                     $loaded = [string]$data['ImageLoaded']
                     $load = Test-NemesImageLoad ([string]$data['Image']) $loaded
@@ -381,6 +387,9 @@ function Read-EventSource {
 
 $discoveredWeb = [System.Collections.Generic.List[string]]::new()
 $script:AppWebLoads = @{}
+$explicitMachineKeys = [System.Collections.Generic.List[string]]::new()
+$formsAuthConfigs = [System.Collections.Generic.List[string]]::new()
+$anonymousDenyConfigs = [System.Collections.Generic.List[string]]::new()
 $discoveredLogs = [System.Collections.Generic.List[string]]::new()
 $discoveredLogs.Add((Join-Path $env:SystemDrive 'inetpub\logs\LogFiles'))
 # Many exploit attempts are rejected by HTTP.sys and only appear in HTTPERR.
@@ -456,6 +465,8 @@ Invoke-Section 'Sysmon image loads by IIS workers' {
 Invoke-Section 'PowerShell script blocks' { Read-EventSource 'Microsoft-Windows-PowerShell/Operational' @(4104) }
 Invoke-Section 'PowerShell Core script blocks' { Read-EventSource 'PowerShellCore/Operational' @(4104) }
 Invoke-Section 'ASP.NET application errors' { Read-EventSource 'Application' @(1309) }
+# IIS2Bleed can crash HTTP.sys with bugcheck 0x3B (or 0x12E with fragment caching); many other causes exist.
+Invoke-Section 'Kernel bugchecks' { Read-EventSource 'System' @(1001) }
 
 Invoke-Section 'IIS W3C logs' {
     $roots = @($discoveredLogs.ToArray()) + @($IisLogPath)
@@ -471,7 +482,8 @@ Invoke-Section 'IIS W3C logs' {
                 Read-NemesW3CLog $file.FullName $Since $Until $indicators | ForEach-Object {
                     if ($_.Kind -eq 'Gap') { Add-Gap $file.FullName $_.Evidence }
                     else {
-                        Add-Finding $_.Rule "$($file.FullName):$($_.Line)" $_.Evidence -TimeUtc $_.TimeUtc -Indicator $_.Indicator -SourceId $_.SourceId
+                        $severity = if ($_.PSObject.Properties['Severity']) { $_.Severity } else { 'Warning' }
+                        Add-Finding $_.Rule "$($file.FullName):$($_.Line)" $_.Evidence -Severity $severity -TimeUtc $_.TimeUtc -Indicator $_.Indicator -SourceId $_.SourceId
                     }
                 }
             }
@@ -510,6 +522,11 @@ Invoke-Section 'File artifacts and optional SHA-256' {
                         foreach ($extension in @(Get-NemesWebConfigPageExtension $configText)) {
                             Add-Finding 'WEBCONFIG-PAGE-EXTENSION' $file.FullName "Extension .$extension is compiled or handled as an ASP.NET page; ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Severity $(if ($extension -eq 'q7x') { 'High' } else { 'Warning' }) -Indicator ".$extension" -SourceId 'socradar'
                         }
+                        # Key values are never read or reported; only whether an explicit key exists.
+                        if (Test-NemesExplicitMachineKey $configText) { $explicitMachineKeys.Add($file.FullName) }
+                        $forms = Get-NemesFormsAuthExposure $configText
+                        if ($forms.Forms) { $formsAuthConfigs.Add($file.FullName) }
+                        if ($forms.DenyAnonymous) { $anonymousDenyConfigs.Add($file.FullName) }
                     }
                     catch { Add-Gap $file.FullName $_.Exception.Message }
                 }
@@ -571,8 +588,39 @@ Invoke-Section 'File artifacts and optional SHA-256' {
             Add-Finding 'FILE-REPORTED-PATH' $ioc.value 'Reported artifact path exists; correlate hash and timeline.' -Indicator $ioc.value -SourceId $ioc.source_id
         }
     }
+    $inventory['ExplicitMachineKeyConfigs'] = @($explicitMachineKeys)
+    if ($explicitMachineKeys.Count) {
+        Write-Host "Explicit machineKey in $($explicitMachineKeys.Count) web.config file(s): rotate after patching (NemesIIS and IIS2Bleed can expose it)."
+    }
     if (-not $HashFiles) { Add-Gap 'File hashes' 'File hashing not requested. Use -HashFiles for bounded SHA-256 and SHA-1 hashing of all enumerated files regardless of timestamps.' }
     Add-Gap 'File coverage' 'Only selected roots scanned; app-pool profile temp directories, System32, Temporary ASP.NET Files and other volumes require explicit ArtifactPath. Timestamps may be forged. No content or memory inspection.'
+}
+
+Invoke-Section 'IIS2Bleed exposure (CVE-2026-145705)' {
+    # Read-only inventory: HTTP.sys protocol settings that the published IIS2Bleed chain depends on.
+    $key = 'Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\HTTP\Parameters'
+    $values = [ordered]@{}
+    if (Test-Path -LiteralPath $key) {
+        $parameters = Get-ItemProperty -LiteralPath $key
+        foreach ($name in 'EnableHttp2Tls', 'EnableHttp2Cleartext', 'EnableHttp3') {
+            $property = $parameters.PSObject.Properties[$name]
+            $values[$name] = if ($property) { $property.Value } else { 'not set (OS default)' }
+        }
+    }
+    $script:sectionCount = 1
+    $inventory['Iis2BleedHttpSys'] = $values
+    $inventory['Iis2BleedAssessment'] = 'Exposure context only. HTTP/2 is enabled by default for HTTPS on IIS 10. Patch status is not determined; the fix is the December 2026 Windows security update, separate from the .NET update for NemesIIS.'
+}
+
+Invoke-Section 'CVE-2026-105519 exposure' {
+    # Read-only inventory built from web.config files read in the file-artifact section.
+    $script:sectionCount = 1
+    $inventory['Cve105519FormsAuthConfigs'] = @($formsAuthConfigs)
+    $inventory['Cve105519AnonymousDenyConfigs'] = @($anonymousDenyConfigs)
+    $inventory['Cve105519Assessment'] = 'Exposure context only. Applications using Forms authentication with configuration-based deny rules are in scope. Patch status is not determined; the fix is the out-of-band Windows update of 10 December 2026.'
+    if ($formsAuthConfigs.Count -and $anonymousDenyConfigs.Count) {
+        Write-Host "Forms authentication ($($formsAuthConfigs.Count)) and anonymous deny rules ($($anonymousDenyConfigs.Count)) found: CVE-2026-105519 preconditions present; confirm the out-of-band update."
+    }
 }
 
 Invoke-Section 'Scheduled tasks' {
@@ -654,7 +702,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.4.0'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.3'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')
