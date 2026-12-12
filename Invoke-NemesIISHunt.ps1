@@ -702,7 +702,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.3'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.4'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

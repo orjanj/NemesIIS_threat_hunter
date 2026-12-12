@@ -30,6 +30,7 @@ try {
     $sources = @(Get-Content -Raw (Join-Path $root 'indicators/sources.json') | ConvertFrom-Json | ForEach-Object { $_ })
     Assert-True ($sources.Count -gt 1 -and $null -ne $sources[0].PSObject.Properties['id']) 'Source register parsed as individual entries'
     $sourceIds = @($sources | ForEach-Object { $_.id })
+    Assert-True ($sourceIds.Count -eq @($sourceIds | Sort-Object -Unique).Count) 'Source IDs are unique'
     foreach ($ioc in $iocs) {
         Assert-True ($ioc.source_id -in $sourceIds) "Resolvable provenance for $($ioc.value)"
     }
