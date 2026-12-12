@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-10**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-12**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -93,6 +93,16 @@ Also added: SecurityHQ's medium-confidence exploit source `45.136.184.135` (its 
 
 A SANS ISC diary reported a malware upload from one source IP, but the diary was behind a captcha and the address was seen only in a search snippet, so it is not imported.
 
+## Microsoft, ACSC and Divert reporting reviewed 2026-12-12
+
+Microsoft's December 11 guidance confirms observed ARTEX use in CVE-2026-142748 attacks. Its endpoint hunt correlates, within the same IIS worker, ASP.NET compilation (`vbc.exe` or an `App_Web_*.dll` load) with an unexpected child process within 10 seconds. This is a high-value correlation, not a standalone verdict: normal ASP.NET compilation can match. Microsoft's Defender query uses process and image-load telemetry; Sysmon Event ID 1 and 7 can provide analogous events when configured. The local hunter does not implement this timed correlation.
+
+For CVE-2026-105519, Microsoft recommends reviewing IIS request telemetry for cookieless `(X(` and traversal shapes, including `WebResource.axd` access, and correlating with unexpected protected-page access, IIS errors or crashes. The request may leave no on-disk artifact. This is related context only; the register and hunter remain focused on CVE-2026-142748 and do not claim to implement Microsoft's full detection query.
+
+The ACSC's December 11 alert covers CVE-2026-142748, CVE-2026-105519 and CVE-2026-145705, and strongly recommends precautionary ASP.NET machine-key rotation. This broad mitigation advice does not merge CVE-2026-145705 into this NemesIIS indicator set. Coordinate key changes across farm nodes and validate application impact; Microsoft's detailed guidance distinguishes precautionary rotation from replacing keys after suspected or confirmed compromise.
+
+Divert Counter-Recon's December 11 report attributes a ransomware and XMRig deployment chain to its reported NemesIIS investigation. Three SHA-256 values with explicit artifact roles are imported as **reported-malicious**: the NMS1/.nmss master ransomware script, the normalized XMRig deployment script and its `mine.cmd` bootstrap. This remains a single-publisher report and has not been independently corroborated. The published XMRig executable is legitimate dual-use software and is not labeled malware. Divert's large unmapped IP list is deliberately not imported because its public article does not connect each address to a role or service; credentials, recovery material and controller details are also excluded.
+
 ## SOCRadar staging-server investigation added 2026-12-11
 
 SOCRadar's report on a campaign against US government IIS servers was read via an Internet Archive copy, because the site returned HTTP 403. An external summary stated that SOCRadar's IP addresses were masked; the article's IoC table lists them in full, and all nine are imported.
@@ -129,6 +139,7 @@ Sources: Huntress, Rapid7, CrowdStrike, Field Effect, eSentire.
 | Pivot | Caveat |
 | --- | --- |
 | `w3wp.exe` starts `vbc.exe`, often in pairs in Huntress telemetry | Normal ASP.NET compilation can do this. Pair counting is not implemented. Correlate request and process timelines. |
+| Same-worker compile/load plus unexpected child process within about 10 seconds | Microsoft Defender's December 11 correlation for CVE-2026-142748. Normal ASP.NET compilation can match; validate against request logs. Sysmon Event ID 1 (process creation) and 7 (image load) are useful only if collected and retained. The local hunter does not implement the timed correlation. |
 | IIS worker starts `cmd.exe`, PowerShell/SQL PowerShell, discovery tools or `certutil.exe` | Some applications legitimately spawn tools. Direct-parent checks miss shell grandchildren and in-process payloads. |
 | `findstr` searches for `machineKey`; registry queries target `AutoGenKeys` | Investigate especially beneath IIS ancestry. Administrative investigations can match. The tool does not read key material. |
 | `C:\Windows\Temp\svchost.exe --bypass` or `--nosb` | Distinguish from the real Windows service host and other legitimate locations. |
@@ -182,6 +193,9 @@ Additional reporting located using domains represented in the reference template
 - [eSentire](https://www.esentire.com/security-advisories/nemesiis-exploited-following-disclosure-cve-2026-142748): additional addresses, scanner context, output names and command timelines.
 - [Elastic Security Labs](https://www.elastic.co/security-labs/threat-command/nemesiis-iis2bleed-detection): NemesIIS request-layer normalization and in-process blind spots.
 - watchTowr and GreyNoise pages linked by the supplied reports were attempted but returned HTTP 403; no indicators are attributed to unread content.
+- [Microsoft Security Research](https://www.microsoft.com/en-us/security/blog/2026/12/11/critical-asp-net-iis-vulnerabilities-exploitation-mitigation-microsoft-defender-guidance/): ARTEX observation, endpoint correlation and separate CVE-2026-105519 request guidance.
+- [ACSC](https://www.cyber.gov.au/alert/further-critical-vulnerabilities-in-microsoft-web-applications): its three-CVE advisory and precautionary key-rotation recommendation; direct page retrieval timed out, so no IoCs were extracted.
+- [Divert Counter-Recon](https://divert.cloud/blog/counter-recon-to-nemesiis-ransomware-keys): original report read; three explicitly described file hashes imported, while unmapped network values and sensitive recovery/controller material were excluded. Claims remain single-source.
 
 This review did not establish new primary NemesIIS IoCs from every domain in the template. Search-result summaries were used for discovery only, not as sole evidence for indicator rows.
 

@@ -728,3 +728,6 @@ filename,pnp4409x.b64,payload,correlation,socradar,Base64 payload beside UD8.dll
 filename,mrsx.exe,privilege-escalation,correlation,socradar,Named pipe impersonation tool
 filename,pnp46.exe,privilege-escalation,correlation,socradar,PrintNotifyPotato
 marker,X-NemesIIS,execution-check,correlation,socradar,Response header set by exploit variants
+sha256,fdc48c1d1af08eda61ea3a34151c16d6d15772ea56dbea88567f6201454ec2ad,ransomware,reported-malicious,divert-counter-recon,r.ps1 master NMS1/.nmss ransomware script; single-publisher report
+sha256,6321a8427d5eaca75ebe1ec0ab67f7da5d547c3f06b094a09f15f6bce0d28286,miner-deployment,reported-malicious,divert-counter-recon,Normalized XMRig layer-two deployment script; single-publisher report
+sha256,9a61586b5abb725285689e01c9b068ac8299510fd6cb3307f2634d89ba8cc08e,mine-bootstrap,reported-malicious,divert-counter-recon,mine.cmd XMRig deployment bootstrap; single-publisher report
