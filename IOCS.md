@@ -106,6 +106,31 @@ SOCRadar's report on a campaign against US government IIS servers was read via a
 
 IIS2Bleed (CVE-2026-145705) scanning reported by Previdian via The Hacker News concerns a separate vulnerability and is not imported.
 
+## Talos and Huntress re-reads added 2026-12-11
+
+- **Talos** added an IOC list to its advisory after the first review. It is imported as source `talos`: listed addresses are correlation, full payload URLs are reported-malicious, and their hosts are added as correlation. URLs on GitHub, filebin and catbox are excluded because the hosts are shared services. Talos also documents the `NemesIISEND-9c1f` and `NEMESIIS-DL:` markers and machineKey extraction through .NET reflection (`ValidationKeyInternal`/`DecryptionKeyInternal`), which the process rules now detect.
+- **Huntress** added `nms_stage.exe` and its C2 (`194.36.178.241`, `193.239.166.54:81`) and the hash of `1.ps1` to its IoC file.
+- A secondary summary reported the mining pool as `td-pool-01.f1push-eino.staff.dev`. Huntress' article and IoC file both say `td-pool-01.f1push-eino.workers.dev`, which was already in the register; the `staff.dev` variant is a transcription error and is not imported.
+
+## IIS2Bleed (CVE-2026-145705) checks added 2026-12-12
+
+IIS2Bleed is a separate HTTP.sys out-of-bounds read, fixed by the December 2026 Windows update rather than the .NET update. It matters here because its published chain leaks `web.config` and an explicit machineKey, the same end state NemesIIS operators pursue. Sources: the researchers' write-up (iis2bleed.com), Equixly, Elastic's detection rule and CERT-EU.
+
+- **Log correlation:** a 404 on an 8.3 short name such as `WEB~1.CON` (Win32 status 0, meaning the short name exists) followed within 30 seconds by a 206 from the same client and server. A 206 with Win32 status 998 (`ERROR_NOACCESS`) is the over-read itself and is reported as `High`; without it the pair is a pivot. Short-name 404s alone are common scanner noise.
+- **Crash path:** bugcheck 0x3B (or 0x12E with fragment caching) in the System log. Many other faults produce the same codes.
+- **No IP indicators.** Previdian reports 61 probing attempts from 7 addresses (via The Hacker News), but no addresses were published in readable text. None are added to the register.
+- CVE-2026-105519 is covered separately; see the next section.
+
+## CVE-2026-105519 checks added 2026-12-12
+
+CVE-2026-105519 is an IIS path-equivalence bug (CWE-41) that lets an unauthenticated request reach content protected by ASP.NET Forms authentication rules. Microsoft fixed it out of band on 10 December 2026 and confirms exploitation. Equixly diffed the update and reproduced the bypass: the cookieless rewriting in `aspnet_filter.dll` leaves a stale query pointer, which is also the start of the NemesIIS chain. Neither Microsoft nor Equixly published the request, addresses or hashes.
+
+- **Log correlation (`CVE105519-AUTHZ-BYPASS`):** 302, 401 or 403 on a path, then 200 with an empty `cs-username` on a different spelling of the same path, from the same client to the same server within 15 minutes.
+- **Cookieless tokens (`CVE105519-COOKIELESS-TOKEN`):** `(S(`, `(X(`, `(A(` or `(F(` in request paths; `.ashx` requests carrying them are `High`. Requests matching the NemesIIS stale-query shape are reported once, as `IIS-REQUEST-COOKIELESS`.
+- **Exposure inventory:** web.config files enabling Forms authentication and files denying anonymous users. Equixly's host guidance (w3wp children such as `cmd.exe`, `powershell.exe`, `whoami`, `certutil`; new `.aspx`, `.ashx`, `.config` files under web roots) is already covered by the NemesIIS process and file rules.
+- **Microsoft Defender names:** Microsoft's guidance lists the antivirus signature `Exploit:Win32/IISMemLeak.BT` and MDE alerts such as "IIS worker process loaded suspicious .NET assembly" and "Possible IIS web shell". Search Defender alert history for them; the collector does not read Defender detections.
+- **Vendor review:** mnemonic, Truesec, Aviatrix, Orca, Dynatrace, Acronis, FortiGuard (IPS signatures 63842 and 64189 only), SOC Prime, Tenable and Unit 42 add no new IPs, hashes or log patterns for CVE-2026-145705 or CVE-2026-105519. Akamai, Dark Reading, Armis and Sophos were not readable.
+
 ## Request-layer behaviors
 
 Sources: Huntress, eSentire, Elastic, Unit 42, Corelight, Coralogix.
@@ -166,7 +191,7 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 - Symantec prints `38.33.37.165:30858` once, but lists `38.33.137.165:30858` elsewhere in the same article. The variant is treated as a probable misprint and excluded rather than added as a separate address.
 - Elastic places `sspicli.dll` "into C:\Users\Public\Music" without giving the combined path, and `sspicli.dll` is a standard Windows DLL name. Neither a path nor a filename row is added; the context is kept on the payload-host IP.
 - Reported CIDR ranges (for example a shared /16 or /24) are context only and are not converted into indicators.
-- CVE-2026-105519 and IIS2Bleed are separate vulnerabilities. Indicators specific to them are not imported.
+- CVE-2026-105519 and IIS2Bleed are separate vulnerabilities. Their checks are labelled `CVE105519-*` and `IIS2BLEED-*`, and no indicators specific to them are imported into the register.
 - The Huntress CSV includes `watchtowr[.]com` without a role explaining its inclusion. It is **excluded** from detection indicators, not labeled malicious.
 - Truncated/path-pattern rows such as Huntress's `C:\Windows\TEMP\o_[6` are not treated as exact file paths. Documented patterns are implemented separately.
 - Bitdefender's `38.33.129.162` and `38.33.135.99` infrastructure was observed on SQL Servers **without IIS**. It is excluded from this NemesIIS-focused register.

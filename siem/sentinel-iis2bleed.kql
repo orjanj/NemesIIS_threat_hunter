@@ -1,0 +1,22 @@
+// IIS2Bleed (CVE-2026-145705) - separate vulnerability from NemesIIS.
+// Microsoft Sentinel legacy W3CIISLog table. Port of Elastic's correlation:
+// a 404 on an 8.3 short name (Win32 status 0) followed within 30 seconds by a
+// 206 from the same client and server. Win32 998 on the 206 is the stronger signal.
+// Short-name 404s alone are common scanner noise.
+let Since = datetime(2026-12-08T00:00:00Z);
+let ShortName404 = W3CIISLog
+    | where TimeGenerated between (Since .. now())
+    | where scStatus == "404" and (isempty(scWin32Status) or scWin32Status == "0")
+    | where csUriStem matches regex @"~[^/\\.]{1,2}\.[^/\\]*$"
+    | project StagingTime = TimeGenerated, Computer, cIP, sIP, ShortName = csUriStem;
+W3CIISLog
+| where TimeGenerated between (Since .. now())
+| where scStatus == "206"
+| project RangeTime = TimeGenerated, Computer, cIP, sIP, csUriStem, scWin32Status, csUserAgent
+| join kind=inner ShortName404 on Computer, cIP, sIP
+| where RangeTime between (StagingTime .. StagingTime + 30s)
+| extend HuntReason = iff(scWin32Status == "998",
+    "Short-name 404 then 206 with Win32 998 (ERROR_NOACCESS): likely over-read",
+    "Short-name 404 then 206: pivot, Win32 998 not present")
+| summarize arg_min(StagingTime, ShortName) by RangeTime, Computer, cIP, sIP, csUriStem, scWin32Status, csUserAgent, HuntReason
+| order by RangeTime asc
