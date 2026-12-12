@@ -10,8 +10,8 @@ CSV columns:
 
 | Column | Meaning |
 | --- | --- |
-| `type` | `ipv4`, `domain`, `url`, `sha256`, `sha1`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent` |
-| `value` | Literal refanged value, not a regular expression |
+| `type` | `ipv4`, `domain`, `url`, `sha256`, `sha1`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent`, `extension`, `mutex`, `directory_pattern`, `filename_pattern` |
+| `value` | Literal refanged value, or one of the documented narrow `*` patterns |
 | `role` | Publisher-reported role or correlation purpose |
 | `confidence` | Interpretation category below, not a numerical certainty score |
 | `source_id` | Source of this exact row; other reporting may corroborate it |
@@ -27,6 +27,24 @@ Categories:
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
 The PowerShell text hunter uses case-insensitive literal matching with IP/domain/hash/name token boundaries and URL terminators. Only the explicitly labeled `staging-prefix` URL permits an arbitrary suffix. SIEM field comparisons should respect the source system's URL path case semantics.
+
+Pattern types use only narrow `*` suffix wildcards from source-observed paths or names. They are applied to local file metadata, not used as general-purpose regular expressions.
+
+## Ransomware indicators added 2026-12-12
+
+Huntress Update #8 links the following activity to ransomware deployed after observed NemesIIS exploitation, rather than treating it as a universal exploit signature:
+
+- Beacon destination `198.211.104.54`, correlated with `GET /favicon.ico`, Host `google.com` and a User-Agent beginning `Chrome-`.
+- `FileEncryptor20.dll`, `payload.dat`, `project.xml` and `task.xml`; the latter three names are generic and are correlation leads.
+- Encrypted-file extension `.sorry` and temporary extensions `.tmpab` and `.tmpac`.
+- Mutex `Global\WinSingle`.
+- Per-task `C:\ProgramData\DeviceHealth_*` staging directories, `DeviceHealth_marker_*.txt` marker files and scheduled tasks below `\Microsoft\Windows\DeviceHealth\`.
+
+The local collector checks active mutexes, current task paths, Security 4698/4699 task telemetry, MSBuild command lines and file/directory patterns. Source verification and subsequent host/network correlation are still required.
+
+The supplied PDF captures the complete SOCRadar IOC Radar table. It contains 3 IPs, 2 domains, 11 SHA-256 values and 2 CVE references. All 16 technical indicators are now represented as correlation hunting leads, with source scores and First Seen dates retained in `context`. One SHA-256 value (`b67e9477...28ec6a`) was already in the register from Talos and keeps that selected provenance rather than becoming a duplicate. The CVE references `CVE-2026-105519` and `CVE-2026-142748` describe vulnerabilities, so they are not imported as observable host indicators.
+
+Cloudflare's emergency WAF rule suffixes `c34e398f` (Free) and `53d12139` (Managed) mitigate CVE-2026-105519 and are documented as controls, not added as NemesIIS host indicators.
 
 ## Priority network pivots
 

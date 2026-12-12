@@ -45,6 +45,11 @@ type,value,role,confidence,source_id,context
 ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
 '@ | Set-Content $invalid
     Assert-Throws { Import-NemesIndicators $invalid } 'Reject invalid IP address'
+    @'
+type,value,role,confidence,source_id,context
+filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported wildcard
+'@ | Set-Content $invalid
+    Assert-Throws { Import-NemesIndicators $invalid } 'Reject complex indicator patterns'
     Assert-True (@(Find-NemesTextIndicator 'x38.33.137.165 138.33.137.165 38.33.137.1650' $iocs).Count -eq 0) 'IP token boundaries'
     Assert-True (@(Find-NemesTextIndicator 'http://38.33.137.165:21053/' $iocs).value -contains '38.33.137.165') 'IP followed by port'
     Assert-True (@(Find-NemesTextIndicator 'not888317.xyz 888317.xyz.evil' $iocs).Count -eq 0) 'Domain token boundaries'
@@ -80,6 +85,7 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c echo __NO_WEBCONFIG__') -contains 'PROCESS-CAMPAIGN-MARKER') 'Elastic __NO_WEBCONFIG__ marker'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (whoami) > %TEMP%\o & echo NemesIISEND-9c1f>>%TEMP%\o') -contains 'PROCESS-CAMPAIGN-MARKER') 'Talos NemesIISEND marker'
     Assert-True (@(Test-NemesProcess 'powershell.exe' 'cmd.exe' "`$t.GetProperty('ValidationKeyInternal',`$f)") -contains 'PROCESS-KEY-DISCOVERY') 'machineKey extraction through reflection'
+    Assert-True (@(Test-NemesProcess 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe' 'cmd.exe' 'MSBuild.exe /m:1 "C:\ProgramData\DeviceHealth_ab12\project.xml"') -contains 'RANSOMWARE-MSBUILD-DEVICEHEALTH') 'Huntress DeviceHealth MSBuild loader'
     Assert-True (@(Test-NemesRequest '/x%E2%80%9D,1)%E2%80%A8Reflection.Assembly.Load(b)/.../Windows/WinSxS/c/default.aspx') -contains 'IIS-REQUEST-INJECTION') 'Unit 42 reflective loader payload'
     Assert-True (@(Test-NemesRequest '/a/System.Reflection.Assembly.LoadFile(p)/.../.../b.aspx') -contains 'IIS-REQUEST-INJECTION') 'Reflective loader is VB-code evidence on its own with traversal'
     $load = Test-NemesImageLoad 'C:\Windows\System32\inetsrv\w3wp.exe' 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1a\2b\App_Web_default.aspx.1d048950.bdd2djhb.dll'
@@ -112,6 +118,14 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True ($fullChain.Count -eq 1 -and $fullChain[0] -eq 'IIS-REQUEST-INJECTION') 'Full chain reports injection only, not cookieless duplicate'
     Assert-True (@(Find-NemesTextIndicator 'GET /x 200 nemesiis-cve-2026-142748-poc' $iocs | Where-Object type -eq 'user_agent').Count -eq 1) 'PoC User-Agent'
     Assert-True (@(Find-NemesTextIndicator 'Mozilla/5.0+(compatible;+NEMESIIS-AUDITOR/1.0)' $iocs | Where-Object type -eq 'user_agent').Count -eq 1) 'User-Agent substring, case-insensitive'
+    Assert-True (@(Find-NemesTextIndicator 'destination 198.211.104.54' $iocs | Where-Object type -eq 'ipv4').value -contains '198.211.104.54') 'Huntress ransomware beacon IP'
+    Assert-True (@(Find-NemesTextIndicator 'mutex Global\WinSingle created' $iocs | Where-Object type -eq 'mutex').Count -eq 1) 'Huntress ransomware mutex'
+    Assert-True (@(Find-NemesTextIndicator 'ba135902eab767b17147f7b6352febb81ea40b624b1e7d89d82a86cb29a89f25' $iocs | Where-Object type -eq 'sha256').Count -eq 1) 'SOCRadar First Seen SHA-256'
+    Assert-True (@(Find-NemesTextIndicator 'https://ssl.aaaaaaaa.cyou/path' $iocs | Where-Object type -eq 'domain').value -contains 'ssl.aaaaaaaa.cyou') 'SOCRadar PDF domain'
+    $infrastructureMatches = @(Find-NemesTextIndicator 'recorde.nameresolve.online 196.251.102.210' $iocs)
+    Assert-True ($infrastructureMatches.value -contains 'recorde.nameresolve.online') 'SOCRadar PDF domain indicator'
+    Assert-True ($infrastructureMatches.value -contains '196.251.102.210') 'SOCRadar PDF IP indicator'
+    Assert-True (@(Find-NemesTextIndicator '3942c2478e7505d4bf14cbd6d7950ae80eca21d4e074137fa564f769993391ec' $iocs | Where-Object type -eq 'sha256').Count -eq 1) 'SOCRadar PDF SHA-256'
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\cmd.exe' 'C:\Windows\System32\inetsrv\W3WP.EXE' '') -contains 'IIS-SUSPICIOUS-CHILD') 'Case-insensitive parent relationship without command-line logging'
     Assert-True (@(Test-NemesProcess 'whoami.exe' 'w3wp.exe' 'whoami') -contains 'IIS-SUSPICIOUS-CHILD') 'Direct discovery child without cmd'
     Assert-True (@(Test-NemesProcess 'vbc.exe' 'w3wp.exe' '') -contains 'IIS-VB-COMPILER') 'VB compiler is a low-specificity lead'
@@ -147,6 +161,14 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     $hits = @(Read-NemesW3CLog $log $since $until $iocs)
     Assert-True (@($hits | Where-Object Kind -eq 'Finding').Count -eq 1) 'Keep undated evidence'
     Assert-True (@($hits | Where-Object Kind -eq 'Gap').Count -eq 1) 'Explicit gap for missing W3C header'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs(Host) cs(User-Agent) sc-status'
+        '2026-12-12 16:00:00 198.211.104.54 GET /favicon.ico google.com Chrome-120.0 200'
+        '2026-12-12 16:00:01 198.211.104.54 GET /favicon.ico google.com Firefox 200'
+    ) | Set-Content $log -Encoding UTF8
+    $beacon = @(Read-NemesW3CLog $log ([datetime]'2026-12-12T00:00:00Z').ToUniversalTime() ([datetime]'2026-12-13T00:00:00Z').ToUniversalTime() $iocs |
+        Where-Object Rule -eq 'RANSOMWARE-BEACON-REQUEST')
+    Assert-True ($beacon.Count -eq 1 -and $beacon[0].Severity -eq 'High' -and $beacon[0].Line -eq 2) 'Huntress ransomware beacon request correlation'
     @(
         '#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri sc-status s-siteid s-reason s-queuename'
         "2026-12-09 03:00:00 192.0.2.9 50000 192.0.2.1 443 HTTP/1.1 GET $encoded 400 - BadRequest -"
@@ -251,6 +273,20 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     'x' | Set-Content $q7x
     Assert-True (@(Get-NemesFileRule (Get-Item $q7x) $true $since $iocs).Rule -contains 'FILE-REPORTED-EXTENSION') '.q7x page in web root'
     Assert-True (@(Get-NemesFileRule (Get-Item $q7x) $false $since $iocs).Count -eq 0) '.q7x outside web roots is not flagged'
+    $sorry = Join-Path $temporary 'database.sorry'
+    'x' | Set-Content $sorry
+    $sorryRule = @(Get-NemesFileRule (Get-Item $sorry) $false $since $iocs | Where-Object Indicator -eq '.sorry')
+    Assert-True ($sorryRule.Count -eq 1 -and $sorryRule[0].Severity -eq 'High') '.sorry ransomware extension'
+    $markerFile = Join-Path $temporary 'DeviceHealth_marker_a1b2.txt'
+    'x' | Set-Content $markerFile
+    Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs | Where-Object Indicator -eq 'DeviceHealth_marker_*.txt').Count -eq 1) 'DeviceHealth marker filename pattern'
+    $deviceHealth = Join-Path $temporary 'DeviceHealth_a1b2'
+    $null = New-Item -ItemType Directory -Path $deviceHealth
+    $project = Join-Path $deviceHealth 'project.xml'
+    'x' | Set-Content $project
+    $deviceHealthPattern = Join-Path $temporary 'DeviceHealth_*'
+    $directoryPattern = [pscustomobject]@{ type = 'directory_pattern'; value = $deviceHealthPattern; source_id = 'huntress'; confidence = 'correlation' }
+    Assert-True (@(Get-NemesFileRule (Get-Item $project) $false $since @($directoryPattern) | Where-Object Indicator -eq $deviceHealthPattern).Count -eq 1) 'DeviceHealth staging directory pattern'
     $hiddenShell = Join-Path $temporary 'z213807ede9.aspx'
     'x' | Set-Content $hiddenShell
     $hiddenItem = Get-Item $hiddenShell
