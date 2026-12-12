@@ -318,7 +318,8 @@ function Read-EventSource {
                     }
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
-                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -TimeUtc $time -SourceId 'huntress;rapid7;field-effect'
+                        $severity = if ($rule -eq 'RANSOMWARE-MSBUILD-DEVICEHEALTH') { 'High' } else { 'Warning' }
+                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId 'huntress;rapid7;field-effect'
                     }
                     Find-TextIoc "$image $command" $location $time
                 }
@@ -358,6 +359,9 @@ function Read-EventSource {
                     # Injected code runs before ASP.NET throws this error, so it does not mean the attempt failed.
                     if ($event.Id -eq 1309 -and $text -match '(?i)leading \.\. to exit above the top directory') {
                         Add-Finding 'ASPNET-1309-TRAVERSAL' $location $text -TimeUtc $time -SourceId 'coralogix'
+                    }
+                    if ($event.Id -in @(4698, 4699) -and $text -match '(?i)\\Microsoft\\Windows\\DeviceHealth\\') {
+                        Add-Finding 'TASK-DEVICEHEALTH-RANSOMWARE' $location $text -Severity 'High' -TimeUtc $time -SourceId 'huntress'
                     }
                     foreach ($rule in @(Test-NemesRequest $text)) {
                         if ($event.Id -eq 1309) { Add-Finding $rule $location $text -TimeUtc $time -SourceId 'coralogix;corelight' }
@@ -441,7 +445,8 @@ Invoke-Section 'Current processes and TCP connections' {
             if ($parent.CreationDate -le $process.CreationDate) { $parentName = $parent.Name }
         }
         foreach ($rule in @(Test-NemesProcess ([string]$process.Name) $parentName ([string]$process.CommandLine))) {
-            Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -SourceId 'huntress;field-effect'
+            $severity = if ($rule -eq 'RANSOMWARE-MSBUILD-DEVICEHEALTH') { 'High' } else { 'Warning' }
+            Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -Severity $severity -SourceId 'huntress;field-effect'
         }
         Find-TextIoc ([string]$process.CommandLine) "PID $($process.ProcessId)"
     }
@@ -454,7 +459,7 @@ Invoke-Section 'Current processes and TCP connections' {
     }
 }
 
-Invoke-Section 'Security process and file events' { Read-EventSource 'Security' @(4688, 4663) }
+Invoke-Section 'Security process file and task events' { Read-EventSource 'Security' @(4688, 4663, 4698, 4699) }
 Invoke-Section 'Sysmon process network file and DNS events' { Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(1, 3, 11, 22) }
 # Image loads are high-volume, so they get their own section and event cap.
 Invoke-Section 'Sysmon image loads by IIS workers' {
@@ -495,6 +500,24 @@ Invoke-Section 'IIS W3C logs' {
 
 Invoke-Section 'File artifacts and optional SHA-256' {
     $webRoots = @(@($discoveredWeb.ToArray()) + @($WebRoot) | Where-Object { $_ } | Sort-Object -Unique)
+    $deviceHealthRoots = @()
+    $deviceHealthMarkers = @()
+    if ($env:ProgramData) {
+        try {
+            $reason = Get-UnsafeDirectoryReason $env:ProgramData
+            if ($reason) { Add-Gap $env:ProgramData $reason }
+            else {
+                $children = @(Get-ChildItem -LiteralPath $env:ProgramData -Force)
+                $deviceHealthRoots = @($children | Where-Object {
+                    $_.PSIsContainer -and $_.Name -match '^DeviceHealth_'
+                } | ForEach-Object { $_.FullName })
+                $deviceHealthMarkers = @($children | Where-Object {
+                    -not $_.PSIsContainer -and $_.Name -match '^DeviceHealth_marker_.+\.txt$'
+                })
+            }
+        }
+        catch { Add-Gap $env:ProgramData $_.Exception.Message }
+    }
     $artifactRoots = @(
         (Join-Path $env:windir 'Temp')
         (Join-Path $env:ProgramData 'netsvc')
@@ -502,13 +525,14 @@ Invoke-Section 'File artifacts and optional SHA-256' {
         (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Startup')
         (Join-Path $env:windir 'Microsoft.NET\Framework\v4.0.30319\Temporary ASP.NET Files')
         (Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files')
-    ) + @($ArtifactPath)
+    ) + @($deviceHealthRoots) + @($ArtifactPath)
     foreach ($root in @(@($webRoots) + @($artifactRoots) | Where-Object { $_ } | Sort-Object -Unique)) {
         foreach ($file in Get-EvidenceFile $root $MaxFilesPerRoot) {
             $script:sectionCount++
             $rules = @(Get-NemesFileRule $file ($root -in $webRoots) $Since $indicators)
             foreach ($rule in $rules) {
-                Add-Finding $rule.Rule $file.FullName "Size=$($file.Length) CreatedUtc=$($file.CreationTimeUtc.ToString('o')) ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Indicator $rule.Indicator -SourceId $rule.SourceId
+                $severity = if ($rule.PSObject.Properties['Severity']) { $rule.Severity } else { 'Warning' }
+                Add-Finding $rule.Rule $file.FullName "Size=$($file.Length) CreatedUtc=$($file.CreationTimeUtc.ToString('o')) ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Severity $severity -Indicator $rule.Indicator -SourceId $rule.SourceId
             }
             # web.config files are read as text to find non-standard extensions compiled as ASP.NET pages.
             if ($file.Name -ieq 'web.config' -and $root -in $webRoots) {
@@ -574,6 +598,13 @@ Invoke-Section 'File artifacts and optional SHA-256' {
             }
         }
     }
+    foreach ($file in @($deviceHealthMarkers)) {
+        $script:sectionCount++
+        foreach ($rule in @(Get-NemesFileRule $file $false $Since $indicators)) {
+            $severity = if ($rule.PSObject.Properties['Severity']) { $rule.Severity } else { 'Warning' }
+            Add-Finding $rule.Rule $file.FullName "Size=$($file.Length) CreatedUtc=$($file.CreationTimeUtc.ToString('o')) ModifiedUtc=$($file.LastWriteTimeUtc.ToString('o'))" -Severity $severity -Indicator $rule.Indicator -SourceId $rule.SourceId
+        }
+    }
     # Exact paths are also checked outside recursive roots, independently of timestamps.
     foreach ($ioc in @($indicators | Where-Object type -eq 'filepath')) {
         $reason = Get-UnsafeDirectoryReason (Split-Path -Parent $ioc.value)
@@ -635,7 +666,24 @@ Invoke-Section 'Scheduled tasks' {
         if ($task.TaskName -in @($indicators | Where-Object type -eq 'task' | ForEach-Object value)) {
             Add-Finding 'TASK-REPORTED-NAME' "$($task.TaskPath)$($task.TaskName)" $actions -SourceId 'field-effect'
         }
+        if ($task.TaskPath -match '(?i)^\\Microsoft\\Windows\\DeviceHealth\\') {
+            Add-Finding 'TASK-DEVICEHEALTH-RANSOMWARE' "$($task.TaskPath)$($task.TaskName)" $actions -Severity 'High' -SourceId 'huntress'
+        }
         Find-TextIoc $actions "Task $($task.TaskPath)$($task.TaskName)"
+    }
+}
+
+Invoke-Section 'Reported Windows mutexes' {
+    foreach ($ioc in @($indicators | Where-Object type -eq 'mutex')) {
+        $script:sectionCount++
+        $mutex = $null
+        try {
+            if ([System.Threading.Mutex]::TryOpenExisting($ioc.value, [ref]$mutex)) {
+                Add-Finding 'MUTEX-REPORTED-NAME' $ioc.value 'Named mutex exists; active process identity and timing were not collected.' -Severity 'High' -Indicator $ioc.value -SourceId $ioc.source_id
+            }
+        }
+        catch { Add-Gap $ioc.value $_.Exception.Message }
+        finally { if ($mutex) { $mutex.Dispose() } }
     }
 }
 
@@ -702,7 +750,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.4'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.5'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

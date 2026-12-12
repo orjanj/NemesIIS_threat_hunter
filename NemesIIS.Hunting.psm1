@@ -12,7 +12,8 @@ function Import-NemesIndicators {
                 throw "Missing indicator column/value: $column"
             }
         }
-        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'sha1', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent')) {
+        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'sha1', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent',
+                'extension', 'mutex', 'directory_pattern', 'filename_pattern')) {
             throw "Unsupported indicator type: $($row.type)"
         }
         if ($row.type -eq 'sha256' -and $row.value -notmatch '^[a-fA-F0-9]{64}$') {
@@ -20,6 +21,19 @@ function Import-NemesIndicators {
         }
         if ($row.type -eq 'sha1' -and $row.value -notmatch '^[a-fA-F0-9]{40}$') {
             throw "Invalid SHA-1: $($row.value)"
+        }
+        if ($row.type -eq 'extension' -and $row.value -notmatch '^\.[a-zA-Z0-9_-]+$') {
+            throw "Invalid file extension: $($row.value)"
+        }
+        if ($row.type -in @('directory_pattern', 'filename_pattern') -and
+            ($row.value -notmatch '\*' -or $row.value -match '[?\[\]]')) {
+            throw "Invalid indicator pattern: $($row.value)"
+        }
+        if ($row.type -eq 'directory_pattern' -and $row.value -notmatch '^[A-Za-z]:\\') {
+            throw "Invalid directory pattern: $($row.value)"
+        }
+        if ($row.type -eq 'filename_pattern' -and $row.value -match '[/\\]') {
+            throw "Invalid filename pattern: $($row.value)"
         }
         if ($row.type -eq 'ipv4') {
             $address = $null
@@ -68,7 +82,9 @@ function Get-NemesTextMatcher {
             'sha1' { "(?<![a-f0-9])$escaped(?![a-f0-9])" }
             'filename' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'filepath' { "(?<![a-z0-9_.\\-])$escaped(?![a-z0-9_.\\-])" }
+            'extension' { "$escaped(?![a-z0-9_.-])" }
             'marker' { $escaped }
+            'mutex' { "(?<![a-z0-9_\\])$escaped(?![a-z0-9_\\])" }
             'user_agent' { $escaped }
             'url' {
                 if ($ioc.role -eq 'staging-prefix') { $group = 'url-prefix'; $escaped }
@@ -159,6 +175,9 @@ function Test-NemesProcess {
     }
     if ($Image -match '(?i)[/\\]temp[/\\]svchost\.exe$' -and $CommandLine -match '(?i)--(bypass|nosb)\b') {
         'PROCESS-TEMP-TDGATE-PIVOT'
+    }
+    if ($name -ieq 'msbuild.exe' -and $CommandLine -match '(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b') {
+        'RANSOMWARE-MSBUILD-DEVICEHEALTH'
     }
 }
 
@@ -261,6 +280,18 @@ function Read-NemesW3CLog {
                     Evidence = $line; Indicator = $ioc.value; SourceId = $ioc.source_id
                 }
             }
+            $method = if ($row.ContainsKey('cs-method')) { $row['cs-method'] } else { '' }
+            $stem = if ($row.ContainsKey('cs-uri-stem')) { $row['cs-uri-stem'] } else { '' }
+            $hostName = if ($row.ContainsKey('cs(Host)')) { $row['cs(Host)'] } elseif ($row.ContainsKey('cs-host')) { $row['cs-host'] } else { '' }
+            $userAgent = if ($row.ContainsKey('cs(User-Agent)')) { $row['cs(User-Agent)'] } elseif ($row.ContainsKey('cs-user-agent')) { $row['cs-user-agent'] } else { '' }
+            if ($method -ieq 'GET' -and $stem -ieq '/favicon.ico' -and $hostName -ieq 'google.com' -and $userAgent -match '^(?i)Chrome-') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'RANSOMWARE-BEACON-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'High'
+                    Evidence = $line; Indicator = 'GET /favicon.ico Host: google.com User-Agent: Chrome-*'
+                    SourceId = 'huntress'
+                }
+            }
             # IIS2Bleed (CVE-2026-145705): a 404 on an 8.3 short name (e.g. WEB~1.CON) caches the file,
             # then a 206 range response from the same client over-reads it. Separate vulnerability from NemesIIS.
             if ($dated -and $row.ContainsKey('sc-status') -and $row.ContainsKey('c-ip')) {
@@ -333,9 +364,19 @@ function Read-NemesW3CLog {
 function Get-NemesFileRule {
     param([Parameter(Mandatory)][System.IO.FileInfo]$File, [bool]$WebRoot, [datetime]$SinceUtc, [object[]]$Indicators)
     foreach ($ioc in $Indicators) {
-        if (($ioc.type -eq 'filename' -and $File.Name -ieq $ioc.value) -or
-            ($ioc.type -eq 'filepath' -and $File.FullName -ieq $ioc.value)) {
-            [pscustomobject]@{ Rule = 'FILE-REPORTED-NAME'; Indicator = $ioc.value; SourceId = $ioc.source_id }
+        $matched = ($ioc.type -eq 'filename' -and $File.Name -ieq $ioc.value) -or
+            ($ioc.type -eq 'filepath' -and $File.FullName -ieq $ioc.value) -or
+            ($ioc.type -eq 'extension' -and $File.Extension -ieq $ioc.value) -or
+            ($ioc.type -eq 'filename_pattern' -and $File.Name -like $ioc.value)
+        if ($ioc.type -eq 'directory_pattern') {
+            $directory = Split-Path -Parent $File.FullName
+            $matched = $directory -like $ioc.value -or $directory -like "$($ioc.value)\*"
+        }
+        if ($matched) {
+            [pscustomobject]@{
+                Rule = 'FILE-REPORTED-NAME'; Indicator = $ioc.value; SourceId = $ioc.source_id
+                Severity = $(if ($ioc.confidence -eq 'reported-malicious') { 'High' } else { 'Warning' })
+            }
         }
     }
     if ($File.Name -match '^(?i:o_[a-z0-9]{6}\.txt|nmx_[a-f0-9]{8}\.txt|nem_[a-f0-9]{8}\.txt|nms\d+\.txt|n\d{7,8}\.txt|KB\d+\.tmp|s\.b64)$') {

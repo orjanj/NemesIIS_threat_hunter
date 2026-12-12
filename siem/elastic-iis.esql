@@ -12,6 +12,12 @@ FROM logs-iis.access-*
   ) OR request LIKE "*windows/winsxs/*default.aspx*"
     OR TO_LOWER(user_agent.original) LIKE "*nemesiis-cve-2026-142748-poc*"
     OR TO_LOWER(user_agent.original) LIKE "*nemesiis-auditor/1.0*"
+    OR (
+      http.request.method == "GET"
+      AND TO_LOWER(url.path) == "/favicon.ico"
+      AND TO_LOWER(url.domain) == "google.com"
+      AND user_agent.original LIKE "Chrome-*"
+    )
 | KEEP @timestamp, host.name, source.ip, http.request.method, http.response.status_code, url.original, user_agent.original
 | SORT @timestamp ASC
 | LIMIT 1000
