@@ -2,7 +2,7 @@
 
 ## 1.5 - 2026-12-12
 
-- Completed the SOCRadar IOC Radar import from the supplied PDF: 3 IPs, 2 domains and 10 unique SHA-256 values after cross-register deduplication. They remain correlation hunting leads; the eleventh hash was already attributed to Talos, and the two CVE rows are not host indicators.
+- SOCRadar IOC Radar import: 3 IPs, 2 domains and 10 unique SHA-256 values after cross-register deduplication. They remain correlation hunting leads; the eleventh hash was already attributed to Talos, and the two CVE rows are not host indicators.
 - Added Huntress Update #8 ransomware indicators: the beacon address, `FileEncryptor20.dll`, staging and task filenames, `.sorry`/`.tmpab`/`.tmpac` extensions, `Global\WinSingle`, and `DeviceHealth_*` directory and marker patterns.
 - Detect the `\Microsoft\Windows\DeviceHealth\` scheduled-task path in current tasks and Security 4698/4699, MSBuild launched with a DeviceHealth `project.xml`, the active mutex, ransomware extensions and staging patterns.
 - Add the Huntress network beacon correlation `GET /favicon.ico` with Host `google.com` and a `Chrome-` User-Agent prefix.
