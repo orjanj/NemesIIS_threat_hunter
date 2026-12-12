@@ -77,6 +77,8 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-True ($null -eq (Test-NemesCompiledRecord $noSeparator)) 'Quote and ,1) without a line separator is not a breakout'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (echo __NEM_1&whoami)') -contains 'PROCESS-CAMPAIGN-MARKER') 'MyCERT __NEM_ marker'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c echo __NO_WEBCONFIG__') -contains 'PROCESS-CAMPAIGN-MARKER') 'Elastic __NO_WEBCONFIG__ marker'
+    Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (whoami) > %TEMP%\o & echo NemesIISEND-9c1f>>%TEMP%\o') -contains 'PROCESS-CAMPAIGN-MARKER') 'Talos NemesIISEND marker'
+    Assert-True (@(Test-NemesProcess 'powershell.exe' 'cmd.exe' "`$t.GetProperty('ValidationKeyInternal',`$f)") -contains 'PROCESS-KEY-DISCOVERY') 'machineKey extraction through reflection'
     Assert-True (@(Test-NemesRequest '/x%E2%80%9D,1)%E2%80%A8Reflection.Assembly.Load(b)/.../Windows/WinSxS/c/default.aspx') -contains 'IIS-REQUEST-INJECTION') 'Unit 42 reflective loader payload'
     Assert-True (@(Test-NemesRequest '/a/System.Reflection.Assembly.LoadFile(p)/.../.../b.aspx') -contains 'IIS-REQUEST-INJECTION') 'Reflective loader is VB-code evidence on its own with traversal'
     $load = Test-NemesImageLoad 'C:\Windows\System32\inetsrv\w3wp.exe' 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1a\2b\App_Web_default.aspx.1d048950.bdd2djhb.dll'
@@ -157,6 +159,73 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
         '2026-12-09 03:00:02 192.0.2.9 50002 192.0.2.1 443 HTTP/1.1 GET /x%E2%80%9D,1)%E2%80%A8Shared%20Sub%20New 400 - BadRequest /.../'
     ) | Set-Content $log -Encoding UTF8
     Assert-True (@(Read-NemesW3CLog $log $since $until $iocs).Count -eq 0) 'HTTPERR request predicate is limited to the cs-uri field'
+    # IIS2Bleed correlation: short-name 404 then 206 from the same client within 30 seconds.
+    $w3cHeader = '#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port c-ip sc-status sc-substatus sc-win32-status'
+    @(
+        $w3cHeader
+        '2026-12-09 05:00:00 192.0.2.1 GET /assets/logo.png - 443 198.51.100.7 200 0 0'
+        '2026-12-09 05:00:01 192.0.2.1 GET /WEB~1.CON - 443 198.51.100.7 404 0 0'
+        '2026-12-09 05:00:03 192.0.2.1 GET /assets/logo.png - 443 198.51.100.7 206 0 998'
+        '2026-12-09 05:00:04 192.0.2.1 GET /assets/logo.png - 443 198.51.100.8 206 0 998'
+        '2026-12-09 05:10:00 192.0.2.1 GET /SITE~12.ASP - 443 198.51.100.9 404 0 0'
+        '2026-12-09 05:10:05 192.0.2.1 GET /assets/logo.png - 443 198.51.100.9 206 0 0'
+        '2026-12-09 05:20:00 192.0.2.1 GET /WEB~1.CON - 443 198.51.100.10 404 0 0'
+        '2026-12-09 05:20:31 192.0.2.1 GET /assets/logo.png - 443 198.51.100.10 206 0 998'
+        '2026-12-09 05:30:00 192.0.2.1 GET /docs/missing.aspx - 443 198.51.100.11 404 0 0'
+        '2026-12-09 05:30:01 192.0.2.1 GET /assets/logo.png - 443 198.51.100.11 206 0 998'
+        '2026-12-09 05:40:00 192.0.2.1 GET /WEB~1.CON - 443 198.51.100.12 404 0 2'
+        '2026-12-09 05:40:01 192.0.2.1 GET /assets/logo.png - 443 198.51.100.12 206 0 998'
+    ) | Set-Content $log -Encoding UTF8
+    $bleed = @(Read-NemesW3CLog $log $since $until $iocs | Where-Object { $_.Rule -like 'IIS2BLEED-*' })
+    Assert-True (@($bleed | Where-Object { $_.Rule -eq 'IIS2BLEED-OVERREAD' -and $_.Line -eq 4 -and $_.Severity -eq 'High' }).Count -eq 1) 'IIS2Bleed: short-name 404 then 206/998 from same client is High'
+    Assert-True (@($bleed | Where-Object { $_.Rule -eq 'IIS2BLEED-PIVOT' -and $_.Line -eq 7 }).Count -eq 1) 'IIS2Bleed: 206 without 998 is a lower-severity pivot'
+    Assert-True ($bleed.Count -eq 2) 'IIS2Bleed: other client, >30 s gap, non-short-name 404 and short-name 404 with Win32 2 are ignored'
+    Assert-True ($bleed[0].Indicator -eq '/WEB~1.CON') 'IIS2Bleed: finding names the short-name path'
+    $legacy = Join-Path $temporary 'legacy.log'
+    @(
+        '#Fields: date time c-ip cs-uri-stem sc-status'
+        '2026-12-09 06:00:00 198.51.100.20 /WEB~1.CON 404'
+        '2026-12-09 06:00:02 198.51.100.20 /a.png 206'
+    ) | Set-Content $legacy -Encoding UTF8
+    $legacyHits = @(Read-NemesW3CLog $legacy $since $until $iocs)
+    Assert-True ($legacyHits.Count -eq 1 -and $legacyHits[0].Rule -eq 'IIS2BLEED-PIVOT' -and $legacyHits[0].Evidence -like '*win32=not logged*') 'IIS2Bleed: works without s-ip and sc-win32-status, as a pivot'
+    # CVE-2026-105519: refused path followed by 200 on a variant, and cookieless tokens in paths.
+    Assert-True ((Get-NemesPathKey '/Admin/(S(abc))/Report.aspx.') -eq '/admin/report.aspx') 'Path key removes cookieless token, trailing dot and case'
+    Assert-True ((Get-NemesPathKey '/admin//.%2Freport.aspx') -eq '/admin/report.aspx') 'Path key collapses encoded and dot segments'
+    $authLog = Join-Path $temporary 'auth.log'
+    @(
+        '#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query cs-username c-ip sc-status'
+        '2026-12-09 17:00:00 192.0.2.1 GET /admin/report.aspx - - 198.51.100.30 302'
+        '2026-12-09 17:00:05 192.0.2.1 GET /admin/(S(x))/report.aspx - - 198.51.100.30 200'
+        '2026-12-09 17:01:00 192.0.2.1 GET /admin/users.aspx - - 198.51.100.31 401'
+        '2026-12-09 17:01:01 192.0.2.1 GET /admin/users.aspx - bob 198.51.100.31 200'
+        '2026-12-09 17:01:02 192.0.2.1 GET /admin/users.aspx. - bob 198.51.100.31 200'
+        '2026-12-09 17:02:00 192.0.2.1 GET /admin/edit.aspx - - 198.51.100.32 403'
+        '2026-12-09 17:02:01 192.0.2.1 GET /admin/edit.aspx - - 198.51.100.32 200'
+        '2026-12-09 17:02:02 192.0.2.1 GET /admin/edit.aspx. - - 198.51.100.33 200'
+        '2026-12-09 17:03:00 192.0.2.1 GET /admin/tool.aspx - - 198.51.100.34 403'
+        '2026-12-09 17:20:00 192.0.2.1 GET /admin/tool.aspx. - - 198.51.100.34 200'
+        '2026-12-09 17:30:00 192.0.2.1 GET /app/(F(tok))/upload.ashx - - 198.51.100.35 404'
+    ) | Set-Content $authLog -Encoding UTF8
+    $authHits = @(Read-NemesW3CLog $authLog $since $until $iocs | Where-Object { $_.Rule -like 'CVE105519-*' })
+    $bypass = @($authHits | Where-Object Rule -eq 'CVE105519-AUTHZ-BYPASS')
+    Assert-True ($bypass.Count -eq 1 -and $bypass[0].Line -eq 3 -and $bypass[0].Severity -eq 'High') 'CVE-2026-105519: 302 then anonymous 200 on a path variant is High'
+    Assert-True ($bypass[0].Evidence -like '*302 for /admin/report.aspx on line 2*') 'CVE-2026-105519: evidence names the refused request'
+    $tokens = @($authHits | Where-Object Rule -eq 'CVE105519-COOKIELESS-TOKEN')
+    Assert-True ($tokens.Count -eq 2 -and $tokens[0].Severity -eq 'Warning' -and $tokens[0].Indicator -eq '/(S(x))') 'CVE-2026-105519: cookieless token in path is reported'
+    Assert-True ($tokens[1].Severity -eq 'High' -and $tokens[1].Line -eq 12) 'CVE-2026-105519: cookieless token on .ashx is High'
+    Assert-True ($authHits.Count -eq 3) 'CVE-2026-105519: authenticated user, same path, other client and >15 min gap are ignored'
+    $staleLog = Join-Path $temporary 'stale.log'
+    @('#Fields: date time c-ip cs-uri-stem cs-uri-query sc-status', '2026-12-09 18:00:00 198.51.100.36 /(X(A))/a/..?q=1 - 404') | Set-Content $staleLog -Encoding UTF8
+    $staleHits = @(Read-NemesW3CLog $staleLog $since $until $iocs)
+    Assert-True ($staleHits.Count -eq 1 -and $staleHits[0].Rule -eq 'IIS-REQUEST-COOKIELESS') 'NemesIIS cookieless finding is not duplicated as CVE-2026-105519'
+    $formsExposure = Get-NemesFormsAuthExposure '<system.web><authentication mode="Forms" /><authorization><deny users="?" /></authorization></system.web>'
+    Assert-True ($formsExposure.Forms -and $formsExposure.DenyAnonymous) 'Forms authentication and anonymous deny rule detected'
+    $formsExposure = Get-NemesFormsAuthExposure '<authentication mode="Windows" /><!-- <authentication mode="Forms" /> --><deny users="bob" />'
+    Assert-True (-not $formsExposure.Forms -and -not $formsExposure.DenyAnonymous) 'Commented Forms mode and named deny rules are ignored'
+    Assert-True (Test-NemesExplicitMachineKey '<system.web><machineKey validationKey="0A1B2C" decryptionKey="3D4E" validation="SHA1" /></system.web>') 'Explicit machineKey detected'
+    Assert-True (-not (Test-NemesExplicitMachineKey '<machineKey validationKey="AutoGenerate,IsolateApps" decryptionKey="AutoGenerate,IsolateApps" />')) 'AutoGenerate machineKey is not explicit'
+    Assert-True (-not (Test-NemesExplicitMachineKey '<configuration><system.web /></configuration>')) 'No machineKey element'
     $aspTemp = Join-Path $temporary 'Temporary ASP.NET Files'
     $null = New-Item -ItemType Directory -Path $aspTemp
     $compiled = Join-Path $aspTemp 'App_Web_default.aspx.cdcab7d2.x1.dll'
@@ -399,6 +468,18 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Read-EventSource 'Synthetic-Application' @(1309)
     Assert-True ($script:collectorFindings.Rule -contains 'ASPNET-1309-TRAVERSAL') 'Collector flags ASP.NET 1309 traversal error'
     Assert-True ($script:collectorFindings.Rule -contains 'IIS-REQUEST-INJECTION') 'Collector applies request predicate to 1309 URL data'
+    $bugcheckEvents = @(
+        [pscustomobject]@{ Id = 1001; RecordId = 55; TimeCreated = $since.AddHours(5)
+            RawXml = '<Event><EventData><Data Name="param1">0x0000003b (0x00000000c0000005, 0xfffff80123456789, 0x0, 0x0)</Data><Data Name="param2">C:\Windows\MEMORY.DMP</Data></EventData></Event>' }
+        [pscustomobject]@{ Id = 1001; RecordId = 56; TimeCreated = $since.AddHours(6)
+            RawXml = '<Event><EventData><Data Name="param1">0x000000d1 (0x0, 0x2, 0x0, 0x0)</Data></EventData></Event>' }
+    )
+    foreach ($event in $bugcheckEvents) { $event | Add-Member -MemberType ScriptMethod -Name ToXml -Value { $this.RawXml } }
+    $script:eventFixtures = $bugcheckEvents
+    $script:sectionCount = 0; $script:gaps.Clear(); $script:collectorFindings.Clear()
+    Read-EventSource 'System' @(1001)
+    Assert-True (@($script:collectorFindings | Where-Object { $_.Rule -eq 'IIS2BLEED-BUGCHECK' -and $_.Location -eq 'System/55' }).Count -eq 1) 'Bugcheck 0x3B flagged as IIS2Bleed lead'
+    Assert-True (@($script:collectorFindings | Where-Object { $_.Location -eq 'System/56' }).Count -eq 0) 'Unrelated bugcheck code is not flagged'
     Assert-True (@($script:gaps).Count -eq 1) 'Successful read with no error records adds only the audit-coverage gap'
     function Get-WinEvent {
         [CmdletBinding()]

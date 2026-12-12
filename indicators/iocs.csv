@@ -731,3 +731,36 @@ marker,X-NemesIIS,execution-check,correlation,socradar,Response header set by ex
 sha256,fdc48c1d1af08eda61ea3a34151c16d6d15772ea56dbea88567f6201454ec2ad,ransomware,reported-malicious,divert-counter-recon,r.ps1 master NMS1/.nmss ransomware script; single-publisher report
 sha256,6321a8427d5eaca75ebe1ec0ab67f7da5d547c3f06b094a09f15f6bce0d28286,miner-deployment,reported-malicious,divert-counter-recon,Normalized XMRig layer-two deployment script; single-publisher report
 sha256,9a61586b5abb725285689e01c9b068ac8299510fd6cb3307f2634d89ba8cc08e,mine-bootstrap,reported-malicious,divert-counter-recon,mine.cmd XMRig deployment bootstrap; single-publisher report
+ipv4,106.54.13.23,talos-ioc,correlation,talos,Listed in Talos NemesIIS IOC list
+ipv4,39.109.109.18,talos-ioc,correlation,talos,Listed in Talos NemesIIS IOC list
+ipv4,47.97.197.89,talos-ioc,correlation,talos,Listed in Talos NemesIIS IOC list
+ipv4,113.44.130.39,talos-ioc,correlation,talos,Listed in Talos NemesIIS IOC list
+ipv4,115.231.176.128,talos-ioc,correlation,talos,Listed in Talos NemesIIS IOC list
+ipv4,200.125.32.10,talos-ioc,correlation,talos,Listed in Talos NemesIIS IOC list
+url,http://113.44.130.39:8087/swt,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://115.231.176.128:7878/Windows_Time_update.exe,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://115.231.176.128:7899/swt,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://39.109.109.18/t1,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://39.109.109.18/t2,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://39.109.109.18/t3,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://39.109.109.18/t9,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://39.109.109.18:8088/cb2,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://39.109.109.18:8088/cbtest,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://106.54.13.23:8080/lnw/04998b481f41ea8121aea8fc2a7fbafc,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://149.104.83.63/1.ps1,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://45.39.198.18:8081/diag.ps1,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,http://91.92.43.233:9091/download/svchost.exe,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+url,https://tmpfiles.org/dl/1796874002.228e8d8348086436/wZAdI59jzQq7/v13.ps1,payload-url,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+domain,tmpfiles.org,payload-host,correlation,talos,Host of a URL in the Talos NemesIIS IOC list
+sha256,252e15d1ecbe64f51a634a0ce8903021c7c46ac0cae695f6dd86f298da064541,payload,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+sha256,2d21e9a8eb5c3ce00c1e24486c2553aedc05797c79b63dd7be259a5f1aa063ef,payload,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+sha256,74e4899e69fefb32e1655dc637601fbd5b9902cc8e302d437e872017d8ddff09,payload,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+sha256,8f88e784da8eb0a402c5f4ff9acd384803ed9b6de124f859ffb34863d486c1e4,payload,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+sha256,b67e9477a0abebe0d9eafdb295c6f085dd8f003f368c138e5529f9e3e728ec6a,payload,reported-malicious,talos,Listed in Talos NemesIIS IOC list
+ipv4,194.36.178.241,c2,reported-malicious,huntress-csv,C2 used by nms_stage.exe
+ipv4,193.239.166.54,c2,reported-malicious,huntress-csv,C2 on port 81 used by nms_stage.exe
+sha256,65fd3e98119cdbbc9d47e6c521e35f3f382fadad31a3053bc019bdbf57ad687a,payload,reported-malicious,huntress-csv,nms_stage.exe
+sha256,802d0178d4577b71094561bf590cb682c0fb4fcb8d5797e6ad4c2ade4f23edb9,stager,reported-malicious,huntress-csv,1.ps1 from 45.86.68.64
+url,ftp://194.36.178.241/upsupx3.txt,c2,reported-malicious,huntress-csv,C2 used by nms_stage.exe
+marker,NemesIISEND-9c1f,script-output,correlation,talos,Completion marker after machineKey reflection extraction
+marker,NEMESIIS-DL:,script-output,correlation,talos,Download status marker in coinminer deployment

@@ -151,10 +151,10 @@ function Test-NemesProcess {
             'IIS-SUSPICIOUS-CHILD'
         }
     }
-    if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|ENDNMSS|ARTEX-P5-)') {
+    if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|NemesIISEND|ENDNMSS|ARTEX-P5-)') {
         'PROCESS-CAMPAIGN-MARKER'
     }
-    if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys)') {
+    if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys|ValidationKeyInternal|DecryptionKeyInternal)') {
         'PROCESS-KEY-DISCOVERY'
     }
     if ($Image -match '(?i)[/\\]temp[/\\]svchost\.exe$' -and $CommandLine -match '(?i)--(bypass|nosb)\b') {
@@ -190,6 +190,17 @@ function ConvertFrom-NemesEventXml {
     return $data
 }
 
+function Get-NemesPathKey {
+    param([AllowEmptyString()][string]$Path)
+    # Canonical form used to recognise variants of one path: decoded, cookieless tokens removed,
+    # separators and '.' segments collapsed, trailing dots, spaces and slashes trimmed, lower case.
+    $key = (ConvertFrom-NemesUrlEncoding $Path) -replace '\\', '/'
+    $key = $key -replace '/\([a-z]\([^)]*\)\)', ''
+    $key = $key -replace '/(\./)+', '/' -replace '/\.$', '/'
+    $key = $key -replace '[.\s]+(?=/|$)', '' -replace '/{2,}', '/' -replace '/+$', ''
+    return $key.ToLowerInvariant()
+}
+
 function Read-NemesW3CLog {
     param(
         [Parameter(Mandatory)][string]$Path,
@@ -199,6 +210,8 @@ function Read-NemesW3CLog {
     )
     $fields = @()
     $unknownTime = $false
+    $shortName = @{}
+    $denied = @{}
     $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
         [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
     $reader = $null
@@ -225,6 +238,7 @@ function Read-NemesW3CLog {
                     [ref]$time)
             if ($dated -and ($time -lt $SinceUtc -or $time -gt $UntilUtc)) { continue }
             if (-not $dated) { $unknownTime = $true }
+            $requestRules = [System.Collections.Generic.List[string]]::new()
             $request = $line
             if ($row.ContainsKey('cs-uri-stem')) {
                 $request = "$($row['cs-uri-stem'])?$($row['cs-uri-query'])"
@@ -234,6 +248,7 @@ function Read-NemesW3CLog {
                 $request = $row['cs-uri']
             }
             foreach ($rule in @(Test-NemesRequest $request)) {
+                $requestRules.Add($rule)
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
                     Evidence = $line; Indicator = ''; SourceId = $(if ($rule -eq 'IIS-WEBSHELL-REQUEST') { 'socradar' } else { 'huntress;esentire;elastic' })
@@ -244,6 +259,64 @@ function Read-NemesW3CLog {
                     Kind = 'Finding'; Rule = 'IIS-REPORTED-INDICATOR'; Line = $number
                     TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
                     Evidence = $line; Indicator = $ioc.value; SourceId = $ioc.source_id
+                }
+            }
+            # IIS2Bleed (CVE-2026-145705): a 404 on an 8.3 short name (e.g. WEB~1.CON) caches the file,
+            # then a 206 range response from the same client over-reads it. Separate vulnerability from NemesIIS.
+            if ($dated -and $row.ContainsKey('sc-status') -and $row.ContainsKey('c-ip')) {
+                $status = $row['sc-status']
+                $win32 = if ($row.ContainsKey('sc-win32-status')) { $row['sc-win32-status'] } else { '' }
+                $stem = if ($row.ContainsKey('cs-uri-stem')) { $row['cs-uri-stem'] } elseif ($row.ContainsKey('cs-uri')) { ($row['cs-uri'] -split '\?')[0] } else { '' }
+                $client = "$($row['c-ip'])|$($row['s-ip'])"
+                if ($status -eq '404' -and ($win32 -eq '' -or $win32 -eq '0') -and $stem -match '~[^/\\.]{1,2}\.[^/\\]*$') {
+                    $shortName[$client] = [pscustomobject]@{ Time = $time; Line = $number; Stem = $stem }
+                }
+                elseif ($status -eq '206' -and $shortName.ContainsKey($client)) {
+                    $staging = $shortName[$client]
+                    $gap = ($time - $staging.Time).TotalSeconds
+                    if ($gap -ge 0 -and $gap -le 30) {
+                        $strong = $win32 -eq '998'
+                        [pscustomobject]@{
+                            Kind = 'Finding'; Rule = $(if ($strong) { 'IIS2BLEED-OVERREAD' } else { 'IIS2BLEED-PIVOT' }); Line = $number
+                            TimeUtc = $time.ToString('o'); Severity = $(if ($strong) { 'High' } else { 'Warning' })
+                            Evidence = "206 (win32=$(if ($win32) { $win32 } else { 'not logged' })) $gap s after short-name 404 for $($staging.Stem) on line $($staging.Line): $line"
+                            Indicator = $staging.Stem; SourceId = 'iis2bleed;equixly;elastic-iis2bleed'
+                        }
+                    }
+                }
+            }
+            # CVE-2026-105519 (Equixly): cookieless tokens (S(, (X(, (A(, (F( in request paths, and a client
+            # that is refused (302/401/403) on a path and then gets 200 on a variant of it. Separate from NemesIIS.
+            $stem105 = if ($row.ContainsKey('cs-uri-stem')) { $row['cs-uri-stem'] } elseif ($row.ContainsKey('cs-uri')) { ($row['cs-uri'] -split '\?')[0] } else { '' }
+            $decodedStem = ConvertFrom-NemesUrlEncoding $stem105
+            if (-not $requestRules.Contains('IIS-REQUEST-COOKIELESS') -and $decodedStem -match '(?i)/\([SXAF]\([^)]*\)\)') {
+                $token = $Matches[0]
+                $handler = $decodedStem -match '(?i)\.ashx([/;]|$)'
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'CVE105519-COOKIELESS-TOKEN'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = $(if ($handler) { 'High' } else { 'Warning' })
+                    Evidence = $line; Indicator = $token; SourceId = 'equixly-105519'
+                }
+            }
+            if ($dated -and $stem105 -and $row.ContainsKey('sc-status') -and $row.ContainsKey('c-ip')) {
+                $status = $row['sc-status']
+                $pathKey = "$($row['c-ip'])|$($row['s-ip'])|$(Get-NemesPathKey $stem105)"
+                $user = if ($row.ContainsKey('cs-username')) { $row['cs-username'] } else { '-' }
+                if ($status -in '302', '401', '403') {
+                    if ($denied.Count -ge 100000) { $denied.Clear() }
+                    $denied[$pathKey] = [pscustomobject]@{ Time = $time; Line = $number; Stem = $stem105; Status = $status }
+                }
+                elseif ($status -eq '200' -and $user -eq '-' -and $denied.ContainsKey($pathKey)) {
+                    $refusal = $denied[$pathKey]
+                    $gap = ($time - $refusal.Time).TotalSeconds
+                    if ($gap -ge 0 -and $gap -le 900 -and $refusal.Stem -ine $stem105) {
+                        [pscustomobject]@{
+                            Kind = 'Finding'; Rule = 'CVE105519-AUTHZ-BYPASS'; Line = $number
+                            TimeUtc = $time.ToString('o'); Severity = 'High'
+                            Evidence = "200 without cs-username $gap s after $($refusal.Status) for $($refusal.Stem) on line $($refusal.Line): $line"
+                            Indicator = $stem105; SourceId = 'equixly-105519'
+                        }
+                    }
                 }
             }
         }
@@ -325,6 +398,26 @@ function Get-NemesWebConfigPageExtension {
     return $found.ToArray()
 }
 
+function Test-NemesExplicitMachineKey {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    # True when a machineKey element sets a literal validation or decryption key (not AutoGenerate).
+    foreach ($match in [regex]::Matches($Text, '<machineKey\b[^>]*>', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)) {
+        if ($match.Value -match '(?i)\b(validationKey|decryptionKey)\s*=\s*"(?!AutoGenerate)[^"]+"') { return $true }
+    }
+    return $false
+}
+
+function Get-NemesFormsAuthExposure {
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
+    # CVE-2026-105519 precondition (Microsoft, Equixly): Forms authentication plus configuration-based rules.
+    # Comments are removed so disabled settings are not counted.
+    $active = [regex]::Replace($Text, '<!--.*?-->', '', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+    [pscustomobject]@{
+        Forms = $active -match '(?i)<authentication\b[^>]*\bmode\s*=\s*"Forms"'
+        DenyAnonymous = $active -match '(?i)<deny\b[^>]*\busers\s*=\s*"[^"]*\?[^"]*"'
+    }
+}
+
 function Test-NemesImageLoad {
     param([string]$Image, [AllowEmptyString()][string]$ImageLoaded)
     if (($Image -split '[/\\]')[-1] -ine 'w3wp.exe') { return }
@@ -360,4 +453,4 @@ function ConvertTo-NemesCsvSafeRecord {
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesRequest, Test-NemesProcess, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
-    Get-NemesWebConfigPageExtension
+    Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure
