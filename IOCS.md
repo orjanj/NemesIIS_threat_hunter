@@ -26,6 +26,14 @@ Categories:
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
+## Huntress webshell pattern and MSRC update guidance added 2026-12-13
+
+Huntress documents `_vti_[0-9a-fA-F]{6}.aspx` webshells in the directories `aspnet_client`, `system_web`, `Config` and `App_Start`. The local file hunter and IIS-log parser now report this narrow path combination, and the SIEM queries include Sysmon 11 `TargetFilename` and IIS `cs-uri-stem` pivots. Legitimate ASP.NET files with similar names are possible, so matches require file-content, request, process and timeline correlation.
+
+The separately reported network values were already present: `c05.45-39-198-18.sslip.io`, `38.102.85.181`, and `129.226.91.205` with port 8081. They remain single deduplicated rows.
+
+MSRC's 12 December update confirms KB5143580 for Windows Server 2025, KB5143584 for Windows Server 2022 including Hotpatch, and KB5143588 for Windows Server 2025 Hotpatch. The December 10 Windows update for CVE-2026-105519 and the December 8 .NET Framework update for CVE-2026-142748 are separate and both must be installed where applicable. A completed full server restart is required; restarting IIS or recycling application pools is insufficient. Follow the package-specific instructions for Hotpatch systems.
+
 ## Indicators and detections added 2026-12-13
 
 Hudson Rock's second-operation report publishes ten SHA-256 values for recovered operator-workspace evidence files and names eleven files in that workspace. Both sets are imported as **correlation** only: `batch_nemesis.py`, `refresh_shells.py`, `nemesis_hits.tsv`, `nemesis_results.tsv`, `nemesis_shells.tsv`, `shells_detail.tsv`, `nemesis_refresh.tsv`, `refresh_loop.log`, `nemesis.log`, `deliver.log` and `deliver_loop.log`. The hashes identify the published evidence copies; they do not establish that any file is malware or present on a compromised IIS server. No victim domain, retained identity or webshell route from the report is imported. The SOCRadar Radar record's additional non-hash row is a CVE reference, which is not a host indicator.

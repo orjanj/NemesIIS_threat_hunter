@@ -134,6 +134,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i /c:"AWS_ACCESS_KEY_ID" /c:"AWS_SECRET_ACCESS_KEY" C:\inetpub\wwwroot\*') -contains 'PROCESS-CLOUD-CREDENTIAL-DISCOVERY') 'Huntress AWS credential-variable search'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY C:\temp\notes.txt').Count -eq 0) 'AWS search without IIS webroot is not the campaign rule'
+    Assert-True (Test-NemesVtiWebshellPath 'C:\inetpub\wwwroot\aspnet_client\system_web\_vti_a1b2c3.aspx') 'Huntress VTI webshell path'
+    Assert-True (Test-NemesVtiWebshellPath '/Config/subdir/_VTI_ABCDEF.aspx?x=1') 'Huntress VTI request path is case-insensitive'
+    Assert-True (-not (Test-NemesVtiWebshellPath '/Config/subdir/_vti_a1b2c.aspx')) 'VTI filename requires six hex characters'
+    Assert-True (-not (Test-NemesVtiWebshellPath '/images/_vti_a1b2c3.aspx')) 'VTI filename requires a reported ASP.NET-sensitive directory'
     $defenderNemes = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-142748.B!dha' '2147984129'
     Assert-True ($defenderNemes.Rule -eq 'DEFENDER-NEMESIIS-DETECTION' -and $defenderNemes.Vulnerability -eq 'CVE-2026-142748') 'Microsoft signature classified as NemesIIS'
     $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
@@ -199,6 +203,13 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     ) | Set-Content $log -Encoding UTF8
     $xcmd = @(Read-NemesW3CLog $log $since $until $iocs | Where-Object Rule -eq 'IIS-X-CMD-REQUEST')
     Assert-True ($xcmd.Count -eq 1 -and $xcmd[0].Line -eq 2 -and $xcmd[0].Indicator -eq 'X-Cmd=whoami') 'Custom X-Cmd field is reported without treating dash as a header'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query sc-status'
+        '2026-12-09 04:01:00 192.0.2.9 GET /aspnet_client/system_web/_vti_a1b2c3.aspx - 200'
+        '2026-12-09 04:01:01 192.0.2.9 GET /images/_vti_a1b2c3.aspx - 200'
+    ) | Set-Content $log -Encoding UTF8
+    $vti = @(Read-NemesW3CLog $log $since $until $iocs | Where-Object Rule -eq 'IIS-VTI-WEBSHELL-REQUEST')
+    Assert-True ($vti.Count -eq 1 -and $vti[0].Line -eq 2) 'VTI webshell request is directory-scoped'
     # IIS2Bleed correlation: short-name 404 then 206 from the same client within 30 seconds.
     $w3cHeader = '#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port c-ip sc-status sc-substatus sc-win32-status'
     @(
