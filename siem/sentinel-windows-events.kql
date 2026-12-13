@@ -20,7 +20,7 @@ WindowsEvent
 | where (EventID == 4663 and Image endswith @"\w3wp.exe"
         and ObjectName contains @"\WinSxS\" and ObjectName endswith @"\default.aspx")
     or (Parent endswith @"\w3wp.exe"
-        and Image matches regex @"(?i)\\(vbc|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
+        and Image matches regex @"(?i)\\(vbc|msbuild|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
     or CommandLine contains "NEMESIIS"
     or CommandLine contains "AutoGenKeys"
     or (CommandLine contains "findstr"
@@ -38,12 +38,15 @@ WindowsEvent
         "Exploit:Python/CVE-2026-142748.A!dha",
         "Exploit:Python/CVE-2026-142748.B!dha",
         "Exploit:Python/CVE-2026-142748.C!dha",
-        "Exploit:Python/CVE-2026-145705.FA!MTB")
+        "Exploit:Python/CVE-2026-145705.FA!MTB",
+        "Exploit:Win32/IISMemLeak.BT",
+        "Exploit:Script/IISLeak.A")
     or ThreatId == "2147984083"
     or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](aspnet_client|system_web|config|app_start)[\\].*[\\]_vti_[0-9a-f]{6}\.aspx$")
 | extend Vulnerability = case(
     ThreatName == "Exploit:Python/CVE-2026-145705.FA!MTB" or ThreatId == "2147984083", "IIS2Bleed CVE-2026-145705",
+    ThreatName in~ ("Exploit:Win32/IISMemLeak.BT", "Exploit:Script/IISLeak.A"), "CVE-2026-105519",
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,

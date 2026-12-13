@@ -34,6 +34,19 @@ The separately reported network values were already present: `c05.45-39-198-18.s
 
 MSRC's 12 December update confirms KB5143580 for Windows Server 2025, KB5143584 for Windows Server 2022 including Hotpatch, and KB5143588 for Windows Server 2025 Hotpatch. The December 10 Windows update for CVE-2026-105519 and the December 8 .NET Framework update for CVE-2026-142748 are separate and both must be installed where applicable. A completed full server restart is required; restarting IIS or recycling application pools is insufficient. Follow the package-specific instructions for Hotpatch systems.
 
+## HoneyLabs and detection coverage added 2026-12-13
+
+Five updated HoneyLabs sensor source addresses are added as **correlation** leads: `189.24.66.66`, `45.67.86.85`, `179.236.99.85`, `150.241.246.7` and `95.135.181.100`. The `nemesiis-go` User-Agent is a scanner indicator. Exact User-Agent matching is preferred in SIEMs; authorized vulnerability testing can produce the same value.
+
+Unit 42's `w3wp.exe -> MSBuild.exe` observation is implemented as a strong process correlation (`IIS-MSBUILD-CHILD`) while preserving the narrower Huntress DeviceHealth `project.xml` rule. TDGate/`td-agent`, FinalNimAgent, Mallox and `.sorry` were already represented and were not duplicated. A `.sorry` event should be correlated with broad file creation and IIS-origin process activity rather than treated as ransomware proof on its own.
+
+Microsoft's `Exploit:Script/IISLeak.A` is mapped to CVE-2026-105519 alongside `Exploit:Win32/IISMemLeak.BT`; neither is classified as NemesIIS. Akamai Rapid Rule `3000994` and the Talos Snort rule IDs are temporary detection/mitigation controls, not host indicators:
+
+- NemesIIS: Snort 2 `67593`, `67594`, `67595`; Snort 3 `67593`, `67594`, `301786`, `301787`.
+- IIS2Bleed: Snort 3 `301788`.
+
+For IIS2Bleed, the existing short-name `404 -> 206` correlation remains separate from NemesIIS. Talos additionally recommends proxy-response hunting for malformed multipart 206 `Content-Range` values whose end is lower than the start, and repeated Windows bugcheck 1001 stop code `0x3B` correlated with HTTP.sys. CERT-EU's temporary measure is to disable HTTP/2 and HTTP/3 in HTTP.sys, restart, and accept the compatibility impact (including gRPC); blocking `~` alone is insufficient.
+
 ## Indicators and detections added 2026-12-13
 
 Hudson Rock's second-operation report publishes ten SHA-256 values for recovered operator-workspace evidence files and names eleven files in that workspace. Both sets are imported as **correlation** only: `batch_nemesis.py`, `refresh_shells.py`, `nemesis_hits.tsv`, `nemesis_results.tsv`, `nemesis_shells.tsv`, `shells_detail.tsv`, `nemesis_refresh.tsv`, `refresh_loop.log`, `nemesis.log`, `deliver.log` and `deliver_loop.log`. The hashes identify the published evidence copies; they do not establish that any file is malware or present on a compromised IIS server. No victim domain, retained identity or webshell route from the report is imported. The SOCRadar Radar record's additional non-hash row is a CVE reference, which is not a host indicator.

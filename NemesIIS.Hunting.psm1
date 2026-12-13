@@ -163,6 +163,7 @@ function Test-NemesProcess {
     $parent = ($ParentImage -split '[/\\]')[-1]
     if ($parent -ieq 'w3wp.exe') {
         if ($name -ieq 'vbc.exe') { 'IIS-VB-COMPILER' }
+        elseif ($name -ieq 'msbuild.exe') { 'IIS-MSBUILD-CHILD' }
         elseif ($name -match '^(?i:cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|net|net1|netstat|route|tasklist|certutil|curl|findstr|reg|schtasks|wscript|cscript)\.exe$') {
             'IIS-SUSPICIOUS-CHILD'
         }
@@ -212,7 +213,7 @@ function Test-NemesDefenderDetection {
     elseif ($ThreatName -ieq 'Exploit:Python/CVE-2026-145705.FA!MTB' -or $ThreatId -eq '2147984083') {
         [pscustomobject]@{ Rule = 'DEFENDER-IIS2BLEED-DETECTION'; Vulnerability = 'CVE-2026-145705'; SourceId = 'microsoft-defender-iis2bleed' }
     }
-    elseif ($ThreatName -ieq 'Exploit:Win32/IISMemLeak.BT') {
+    elseif ($ThreatName -in @('Exploit:Win32/IISMemLeak.BT', 'Exploit:Script/IISLeak.A')) {
         [pscustomobject]@{ Rule = 'DEFENDER-CVE105519-DETECTION'; Vulnerability = 'CVE-2026-105519'; SourceId = 'msrc-105519' }
     }
 }

@@ -318,8 +318,8 @@ function Read-EventSource {
                     }
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
-                        $severity = if ($rule -eq 'RANSOMWARE-MSBUILD-DEVICEHEALTH') { 'High' } else { 'Warning' }
-                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId 'huntress;rapid7;field-effect'
+                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD')) { 'High' } else { 'Warning' }
+                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId 'unit42;huntress;rapid7;field-effect'
                     }
                     Find-TextIoc "$image $command" $location $time
                 }
@@ -451,8 +451,8 @@ Invoke-Section 'Current processes and TCP connections' {
             if ($parent.CreationDate -le $process.CreationDate) { $parentName = $parent.Name }
         }
         foreach ($rule in @(Test-NemesProcess ([string]$process.Name) $parentName ([string]$process.CommandLine))) {
-            $severity = if ($rule -eq 'RANSOMWARE-MSBUILD-DEVICEHEALTH') { 'High' } else { 'Warning' }
-            Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -Severity $severity -SourceId 'huntress;field-effect'
+            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD')) { 'High' } else { 'Warning' }
+            Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -Severity $severity -SourceId 'unit42;huntress;field-effect'
         }
         Find-TextIoc ([string]$process.CommandLine) "PID $($process.ProcessId)"
     }
@@ -757,7 +757,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.7'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.8'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

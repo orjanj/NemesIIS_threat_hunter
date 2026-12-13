@@ -51,6 +51,11 @@ ipv4,45.86.68.64,payload-host,reported-malicious,field-effect,1.ps1 in-memory do
 ipv4,132.243.175.158,payload-host,reported-malicious,huntress-csv,FinalNimAgent.exe port 8008
 ipv4,129.226.91.205,reverse-shell,reported-malicious,huntress,Port 8081
 ipv4,38.102.85.181,payload-host,reported-malicious,huntress,Invoke-ConPtyShell
+ipv4,189.24.66.66,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,45.67.86.85,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,179.236.99.85,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,150.241.246.7,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,95.135.181.100,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
 ipv4,45.39.198.18,payload-host,reported-malicious,huntress,install.ps1
 ipv4,134.255.225.217,payload-host,reported-malicious,huntress-csv,Port 8082; miner and configuration
 ipv4,180.71.194.241,payload-host,reported-malicious,huntress-csv,Ports 4999 and 5999
@@ -145,6 +150,7 @@ ipv4,89.117.1.18,exploit-source,correlation,redeye,Attributed to Defused Cyber S
 ipv4,153.56.255.240,exploit-source,correlation,redeye,Attributed to Defused Cyber SharePoint/Exchange honeypots; Defused primary not read
 ipv4,209.126.125.36,exploit-source,correlation,coralogix,Exploit source observed by Snowbit across customer environments
 user_agent,nemesiis-cve-2026-142748-poc,exploit-client,correlation,previdian,Public PoC client; authorized testing can match
+user_agent,nemesiis-go,exploit-client,scanner,honeylabs,Observed by HoneyLabs sensors; exact User-Agent match recommended in telemetry
 user_agent,Nemesiis-Auditor/1.0,exploit-client,correlation,previdian,Reported as User-Agent substring; authorized testing can match
 marker,hackedhacked,execution-check,correlation,previdian,Proof-of-execution marker; may appear in request payload or response
 marker,X-Marker,execution-check,correlation,previdian,Header name in header-marker probe payloads
