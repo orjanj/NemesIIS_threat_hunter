@@ -129,6 +129,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\cmd.exe' 'C:\Windows\System32\inetsrv\W3WP.EXE' '') -contains 'IIS-SUSPICIOUS-CHILD') 'Case-insensitive parent relationship without command-line logging'
     Assert-True (@(Test-NemesProcess 'whoami.exe' 'w3wp.exe' 'whoami') -contains 'IIS-SUSPICIOUS-CHILD') 'Direct discovery child without cmd'
     Assert-True (@(Test-NemesProcess 'vbc.exe' 'w3wp.exe' '') -contains 'IIS-VB-COMPILER') 'VB compiler is a low-specificity lead'
+    Assert-True (@(Test-NemesProcess 'MSBuild.exe' 'w3wp.exe' 'MSBuild.exe') -contains 'IIS-MSBUILD-CHILD') 'IIS worker launching MSBuild'
+    Assert-True (@(Test-NemesProcess 'MSBuild.exe' 'cmd.exe' 'MSBuild.exe').Count -eq 0) 'Normal MSBuild without IIS parent is not the direct-child rule'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'explorer.exe' 'cmd /c dir').Count -eq 0) 'Normal administrative cmd'
     Assert-True (@(Test-NemesProcess 'reg.exe' 'cmd.exe' 'reg query HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys /s') -contains 'PROCESS-KEY-DISCOVERY') 'Key-discovery command independent of direct parent'
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
@@ -142,10 +144,15 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True ($defenderNemes.Rule -eq 'DEFENDER-NEMESIIS-DETECTION' -and $defenderNemes.Vulnerability -eq 'CVE-2026-142748') 'Microsoft signature classified as NemesIIS'
     $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
     Assert-True ($defenderBleed.Rule -eq 'DEFENDER-IIS2BLEED-DETECTION' -and $defenderBleed.Vulnerability -eq 'CVE-2026-145705') 'Microsoft IIS2Bleed signature kept separate'
+    $defender105519 = Test-NemesDefenderDetection 'Exploit:Script/IISLeak.A' ''
+    Assert-True ($defender105519.Rule -eq 'DEFENDER-CVE105519-DETECTION' -and $defender105519.Vulnerability -eq 'CVE-2026-105519') 'Microsoft CVE-2026-105519 script signature classified separately'
     Assert-True (@(Find-NemesTextIndicator '3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc batch_nemesis.py proxy2.plexmex1bcd.tech' $iocs |
             Where-Object source_id -eq 'hudson-second-operation').Count -eq 2) 'Hudson evidence hash and filename'
     Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
             Where-Object { $_.type -eq 'filepath' -and $_.source_id -eq 'n-able' }).Count -eq 1) 'N-able embedded Python path'
+    Assert-True (@(Find-NemesTextIndicator 'User-Agent: nemesiis-go' $iocs | Where-Object type -eq 'user_agent').value -contains 'nemesiis-go') 'HoneyLabs nemesiis-go User-Agent'
+    Assert-True (@(Find-NemesTextIndicator 'sources 189.24.66.66 and 95.135.181.100' $iocs |
+            Where-Object { $_.type -eq 'ipv4' -and $_.source_id -eq 'honeylabs' }).Count -eq 2) 'HoneyLabs sensor source addresses'
     $data = ConvertFrom-NemesEventXml '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData><Data Name="NewProcessName">C:\Windows\cmd.exe</Data><Data Name="CommandLine">a&amp;b</Data><Data Name="ParentProcessName">w3wp.exe</Data></EventData></Event>'
     Assert-True ($data['CommandLine'] -eq 'a&b' -and $data['ParentProcessName'] -eq 'w3wp.exe') 'Event XML names and escaped command lines'
     $data = ConvertFrom-NemesEventXml '<Event><EventData><Data>3005</Data><Data>Cannot use a leading .. to exit above the top directory.</Data></EventData></Event>'

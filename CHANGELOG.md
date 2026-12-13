@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8 - 2026-12-13
+
+- Added five HoneyLabs sensor-observed source addresses (`189.24.66.66`, `45.67.86.85`, `179.236.99.85`, `150.241.246.7`, `95.135.181.100`) as correlation leads and the `nemesiis-go` exploit-client User-Agent as a scanner indicator.
+- Added the Unit 42 strong process correlation `w3wp.exe -> MSBuild.exe`, separate from the existing Huntress DeviceHealth loader rule.
+- Added Microsoft's second CVE-2026-105519 Defender signature, `Exploit:Script/IISLeak.A`, under the existing separate `DEFENDER-CVE105519-DETECTION` mapping.
+- Documented Talos Snort coverage, IIS2Bleed proxy/bugcheck pivots and Akamai Rapid Rule 3000994 as controls rather than host indicators. Existing TDGate, FinalNimAgent, Mallox and `.sorry` evidence remains deduplicated.
+- Register contains 821 indicators.
+
 ## 1.7 - 2026-12-13
 
 - Reviewed Huntress's older `_vti_<6hex>.aspx` webshell pattern and added file, IIS-request and Sysmon/SIEM hunting in `aspnet_client`, `system_web`, `Config` and `App_Start`.

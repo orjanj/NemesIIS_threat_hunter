@@ -12,7 +12,9 @@ W3CIISLog
     VBCode = Request matches regex @"shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell",
     Cookieless = Request matches regex @"/\([a-z]\([^)]*\)\)/",
     StaleQuery = Request matches regex @"[/\\]\.\.\?",
-    ExploitClient = tolower(csUserAgent) has_any ("nemesiis-cve-2026-142748-poc", "nemesiis-auditor/1.0"),
+    ExploitClient = csUserAgent =~ "nemesiis-go"
+        or csUserAgent =~ "nemesiis-cve-2026-142748-poc"
+        or tolower(csUserAgent) has "nemesiis-auditor/1.0",
     RansomwareBeacon = csMethod =~ "GET" and csUriStem =~ "/favicon.ico"
         and csHost =~ "google.com" and csUserAgent startswith "Chrome-",
     WebshellCommand = (Request matches regex @"[?&]p=" and Request matches regex @"[?&]c=(whoami|host|mk)(&|$)")

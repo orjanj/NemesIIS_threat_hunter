@@ -19,12 +19,14 @@ DeviceProcessEvents
     "whoami.exe", "hostname.exe", "ipconfig.exe", "net.exe", "net1.exe",
     "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
+    or (WorkerChild and FileName =~ "MSBuild.exe")
     or KeyDiscovery or CloudCredentialDiscovery or CampaignMarker or RansomwareDeviceHealth
 | extend HuntReason = case(KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
     RansomwareDeviceHealth, "Huntress DeviceHealth ransomware MSBuild project",
     CampaignMarker, "Campaign marker; authorized testing can match",
     FileName =~ "vbc.exe", "Compiler lead; normal ASP.NET compilation can match",
+    FileName =~ "MSBuild.exe" and WorkerChild, "IIS worker launched MSBuild; strong compromise indicator, custom build environments can match",
     "Unexpected direct IIS child")
 | project Timestamp, DeviceName, AccountName, FileName, FolderPath,
     ProcessId, ProcessCommandLine, InitiatingProcessFileName,
