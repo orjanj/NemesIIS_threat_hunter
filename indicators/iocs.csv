@@ -798,7 +798,7 @@ filename,refresh_shells.py,operator-workspace-artifact,correlation,hudson-second
 filename,nemesis_hits.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock positive-hit inventory; published duplicate hash artifact was named nemesis_hits(1).tsv
 filename,nemesis_results.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock full scan results; not confirmed on a compromised IIS server
 filename,nemesis_shells.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock successful-shell inventory; not confirmed on a compromised IIS server
-filename,shells_detail.tsv,operator-workspace-artifact,correlation,huds on-second-operation,Hudson Rock detailed-shell inventory; not confirmed on a compromised IIS server
+filename,shells_detail.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock detailed-shell inventory; not confirmed on a compromised IIS server
 filename,nemesis_refresh.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock access-restoration results; not confirmed on a compromised IIS server
 filename,refresh_loop.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock refresh-loop log; not confirmed on a compromised IIS server
 filename,nemesis.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock scanner log; not confirmed on a compromised IIS server
