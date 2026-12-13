@@ -12,10 +12,17 @@ let Events = DeviceNetworkEvents
     | where Timestamp between (Since .. now())
     | extend Host = tolower(tostring(parse_url(
         iff(RemoteUrl startswith "http", RemoteUrl, strcat("https://", RemoteUrl))).Host));
-union
+let IoCMatches = union
     (Events | extend IocType = "ipv4", IocValue = RemoteIP),
     (Events | extend IocType = "domain", IocValue = trim_end(@"\.", Host))
-| lookup kind=inner IOCs on IocType, IocValue
+| lookup kind=inner IOCs on IocType, IocValue;
+let PythonRpc = Events
+    | where InitiatingProcessFileName in~ ("python.exe", "pythonw.exe")
+        and Host in~ ("eth.drpc.org", "rpc.flashbots.net", "rpc.mevblocker.io", "eth.merkle.io")
+    | extend IocType = "behavior", IocValue = Host, IocRole = "public-rpc-correlation",
+        Confidence = "correlation", SourceId = "n-able",
+        Context = "Legitimate Ethereum RPC service; correlate embedded Python origin and NemesIIS process ancestry; do not block generally";
+union IoCMatches, PythonRpc
 | project Timestamp, DeviceName, InitiatingProcessFileName,
     InitiatingProcessCommandLine, RemoteIP, RemotePort, RemoteUrl,
     IocType, IocValue, IocRole, Confidence, SourceId, Context, ReportId

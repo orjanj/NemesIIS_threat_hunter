@@ -9,10 +9,11 @@ Default hunting window starts **2026-12-08 00:00:00 UTC**. Widen it according to
 | Query | Platform / prerequisites |
 | --- | --- |
 | [defender-process.kql](./defender-process.kql) | Defender XDR advanced hunting `DeviceProcessEvents`. Direct IIS children plus key-discovery/marker pivots. No Sentinel watchlist dependency. |
+| [defender-compile-correlation.kql](./defender-compile-correlation.kql) | Defender XDR `DeviceProcessEvents` + `DeviceImageLoadEvents`; correlates repeated `vbc.exe`/`App_Web_default.aspx.*.dll` evidence and a suspicious child of the same `w3wp.exe` within 10 seconds. |
 | [sentinel-iis.kql](./sentinel-iis.kql) | Sentinel `W3CIISLog`, with `csUriStem`, `csUriQuery`, `cIP`, `scStatus`, `csUserAgent`. Adjust for custom IIS/WAF tables. Also flags cookieless-session rewrite shapes and the reported exploit-client User-Agents. HTTPERR logs are not in `W3CIISLog`; ingest them separately if available. |
 | [sentinel-iis2bleed.kql](./sentinel-iis2bleed.kql) | Sentinel `W3CIISLog` with `scWin32Status` and `sIP`. **IIS2Bleed (CVE-2026-145705)**, a separate vulnerability: correlates a short-name 404 with a 206 from the same client within 30 seconds. Ported from Elastic's rule. |
 | [sentinel-cve-2026-105519.kql](./sentinel-cve-2026-105519.kql) | Sentinel `W3CIISLog` with `csUserName` and `sIP`. **CVE-2026-105519**, a separate vulnerability: a refused path followed by an anonymous 200 on a variant of it within 15 minutes, and cookieless tokens in paths. Path variants are approximated in KQL; requires `cs-username` logging. |
-| [sentinel-windows-events.kql](./sentinel-windows-events.kql) | Sentinel `WindowsEvent`, `Provider`, `EventID`, dynamic `EventData`. Security 4688/4663 or Sysmon 1 ingested. **Not** the `SecurityEvent` table schema. |
+| [sentinel-windows-events.kql](./sentinel-windows-events.kql) | Sentinel `WindowsEvent`, `Provider`, `EventID`, dynamic `EventData`. Security 4688/4663/4698/4699, Sysmon 1 or Defender 1116/1117 ingested. **Not** the `SecurityEvent` table schema. |
 | [sentinel-network-iocs.kql](./sentinel-network-iocs.kql) | Sentinel `DeviceNetworkEvents` connector and watchlist named `NemesIIS_IOCs`. No external feed download at query time. |
 | [splunk-process.spl](./splunk-process.spl) | Windows XML Security/Sysmon ingestion with extracted fields. Replace `YOUR_WINDOWS_INDEX` and sourcetypes; confirm your add-on's command/parent field names. Search-time timezone affects its absolute earliest value. |
 | [elastic-iis.esql](./elastic-iis.esql) | Elasticsearch **9.2+** (`URL_DECODE`) or compatible Serverless; Elastic IIS access integration, ECS `url.original`, `user_agent.original`, `source.ip`, `host.name`, HTTP fields. |
@@ -27,7 +28,7 @@ Use [../indicators/iocs.csv](../indicators/iocs.csv); resolve provenance through
 
 ### Sentinel watchlist
 
-Create `NemesIIS_IOCs` with CSV header row and search key **value**. Preserve all six columns. The network query separates IPv4 from exact host matches, brings role/confidence/source into each result and does not treat scanner hits as malicious by default.
+Create `NemesIIS_IOCs` with CSV header row and search key **value**. Preserve all six columns. The network query separates IPv4 from exact host matches, brings role/confidence/source into each result and does not treat scanner hits as malicious by default. It also emits a lower-confidence correlation for Python/PythonW connections to the four public Ethereum RPC services reported by N-able; those shared services are not in the watchlist and must not be blocked generally.
 
 For file hashes in Sentinel with Defender tables:
 

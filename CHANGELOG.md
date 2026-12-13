@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6 - 2026-12-13
+
+- Added N-able's observed `68.164.5.179`, `proxy2.plexmex1bcd.tech`, embedded `pythonw.exe` path and the stronger `43.163.227.71:443` beacon role. Existing `45.86.68.64/1.ps1` and `NEMESIIS-END` values remain deduplicated under their prior provenance.
+- Added Hudson Rock's 10 verified second-workspace SHA-256 values and 11 filenames as **correlation** operator-workspace artifacts. The hashes establish evidence-file identity, not malware or deployment on a victim server.
+- Added custom-header detection for SANS ISC's `X-Cmd` technique when IIS/WAF/proxy telemetry retains that field. A header by itself is not compromise proof, and standard IIS W3C logging does not record it.
+- Added Defender Operational 1116/1117 classification for six Microsoft CVE-2026-142748 signatures. The `CVE-2026-145705.FA!MTB` signature and ThreatID `2147984083` are labelled IIS2Bleed and kept separate from NemesIIS.
+- Added cloud-credential `findstr.exe` hunts for AWS access-key variable names and N-able's embedded-Python/public-Ethereum-RPC correlation. Public RPC providers are not imported as blocklist IoCs.
+- Register contains 815 indicators.
+
 ## 1.5 - 2026-12-12
 
 - SOCRadar IOC Radar import: 3 IPs, 2 domains and 10 unique SHA-256 values after cross-register deduplication. They remain correlation hunting leads; the eleventh hash was already attributed to Talos, and the two CVE rows are not host indicators.

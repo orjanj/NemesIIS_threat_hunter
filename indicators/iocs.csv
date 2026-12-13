@@ -440,7 +440,7 @@ ipv4,117.187.184.207,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; r
 ipv4,116.62.4.149,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
 ipv4,58.87.96.44,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
 ipv4,114.66.36.40,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
-ipv4,43.163.227.71,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
+ipv4,43.163.227.71,beacon,correlation,n-able,N-able observed POST beacon on TCP 443 carrying host information
 ipv4,152.233.30.18,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
 ipv4,103.88.33.101,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
 ipv4,185.229.190.98,sophos-telemetry,correlation,sophos-csv,Sophos telemetry; role not specified
@@ -790,3 +790,27 @@ extension,.tmpac,ransomware-temporary,correlation,huntress,Temporary ransomware 
 mutex,Global\WinSingle,ransomware-mutex,reported-malicious,huntress,FileEncryptor20.dll single-instance mutex
 directory_pattern,C:\ProgramData\DeviceHealth_*,ransomware-staging,correlation,huntress,Per-task MSBuild staging directory; wildcard suffix
 filename_pattern,DeviceHealth_marker_*.txt,ransomware-marker,reported-malicious,huntress,Operator status marker in ProgramData; wildcard task identifier
+ipv4,68.164.5.179,beacon,correlation,n-able,Repeated outbound connections observed by N-able after NemesIIS exploitation
+domain,proxy2.plexmex1bcd.tech,beacon-infrastructure,correlation,n-able,Observed Python communication and repeated connections; validate process origin
+filepath,C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe,python-backdoor,correlation,n-able,Embedded Python interpreter used by the observed backdoor
+filename,batch_nemesis.py,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock second-operation scanner; not confirmed on a compromised IIS server
+filename,refresh_shells.py,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock access-restoration script; not confirmed on a compromised IIS server
+filename,nemesis_hits.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock positive-hit inventory; published duplicate hash artifact was named nemesis_hits(1).tsv
+filename,nemesis_results.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock full scan results; not confirmed on a compromised IIS server
+filename,nemesis_shells.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock successful-shell inventory; not confirmed on a compromised IIS server
+filename,shells_detail.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock detailed-shell inventory; not confirmed on a compromised IIS server
+filename,nemesis_refresh.tsv,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock access-restoration results; not confirmed on a compromised IIS server
+filename,refresh_loop.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock refresh-loop log; not confirmed on a compromised IIS server
+filename,nemesis.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock scanner log; not confirmed on a compromised IIS server
+filename,deliver.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock shell-delivery log; not confirmed on a compromised IIS server
+filename,deliver_loop.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock delivery-loop log; not confirmed on a compromised IIS server
+sha256,3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc,operator-workspace-artifact,correlation,hudson-second-operation,nemesis.log; evidence-file identity, not evidence that this file is malware
+sha256,528f36ee6d1d32db13cfe871c9b868e597bf2a3b65a495342057ea5bd2d68897,operator-workspace-artifact,correlation,hudson-second-operation,nemesis_hits(1).tsv; evidence-file identity, not evidence that this file is malware
+sha256,4ffcc487526b2d091614e60e20c84b6f1b82dbd4d598dd03d35ec5f771906e62,operator-workspace-artifact,correlation,hudson-second-operation,nemesis_shells.tsv; evidence-file identity, not evidence that this file is malware
+sha256,4f3e25aeb219cb364550b9b07bf3087ada6ce2347aa2e6ed7aff9f4bf2a8c76e,operator-workspace-artifact,correlation,hudson-second-operation,shells_detail.tsv; evidence-file identity, not evidence that this file is malware
+sha256,918d65528a7f6dae46197c719af6e809ee97292c8f6802b0db2314c473b6792e,operator-workspace-artifact,correlation,hudson-second-operation,nemesis_refresh.tsv; evidence-file identity, not evidence that this file is malware
+sha256,18976666cc2cecff074c7a856315d5755cf07c975dbbddaf6ca29ae9a8db2d84,operator-workspace-artifact,correlation,hudson-second-operation,batch_nemesis.py; evidence-file identity, not evidence that this file is malware
+sha256,7ba16e3880b8959a4632e0dc50cfbe0a40160fd19681d80e3447d0d29357e883,operator-workspace-artifact,correlation,hudson-second-operation,refresh_shells.py; evidence-file identity, not evidence that this file is malware
+sha256,20882a1fa226a31fe5b2f7ff25409dcc079915dcdd172bf41ec18b8fd7807040,operator-workspace-artifact,correlation,hudson-second-operation,refresh_loop.log; evidence-file identity, not evidence that this file is malware
+sha256,b870d154fdb51da03ffff31b40e16595952217f51b0d0b5658d3fd9cbc1ddb1d,operator-workspace-artifact,correlation,hudson-second-operation,deliver.log; evidence-file identity, not evidence that this file is malware
+sha256,dd553056948fc314caf5243aec254b897ccfadbbaa4fb1750a928155f1c069a3,operator-workspace-artifact,correlation,hudson-second-operation,deliver_loop.log; evidence-file identity, not evidence that this file is malware
