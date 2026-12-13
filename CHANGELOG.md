@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7 - 2026-12-13
+
+- Reviewed Huntress's older `_vti_<6hex>.aspx` webshell pattern and added file, IIS-request and Sysmon/SIEM hunting in `aspnet_client`, `system_web`, `Config` and `App_Start`.
+- Confirmed `c05.45-39-198-18.sslip.io`, `38.102.85.181` and `129.226.91.205:8081` were already represented in the register; no duplicate rows were added.
+- Documented MSRC KB5143580, KB5143584 and KB5143588 mappings and the separate Windows/.NET update plus server-restart requirement for CVE-2026-105519/CVE-2026-142748.
+- Register remains at 815 indicators because this update adds behavior rather than new unique network values.
+
 ## 1.6 - 2026-12-13
 
 - Added N-able's observed `68.164.5.179`, `proxy2.plexmex1bcd.tech`, embedded `pythonw.exe` path and the stronger `43.163.227.71:443` beacon role. Existing `45.86.68.64/1.ps1` and `NEMESIIS-END` values remain deduplicated under their prior provenance.

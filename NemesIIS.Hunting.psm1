@@ -187,6 +187,16 @@ function Test-NemesProcess {
     }
 }
 
+function Test-NemesVtiWebshellPath {
+    param([AllowEmptyString()][string]$Path)
+    $path = (ConvertFrom-NemesUrlEncoding $Path) -replace '\\', '/'
+    if ($path -match '(?i)(^|/)(aspnet_client|system_web|Config|App_Start)/' -and
+        $path -match '(?i)(^|/)_vti_[0-9a-f]{6}\.aspx(?:[?/#]|$)') {
+        return $true
+    }
+    return $false
+}
+
 function Test-NemesDefenderDetection {
     param([AllowEmptyString()][string]$ThreatName, [AllowEmptyString()][string]$ThreatId)
     $nemesiis = @(
@@ -318,6 +328,14 @@ function Read-NemesW3CLog {
                     SourceId = 'huntress'
                 }
             }
+            if (Test-NemesVtiWebshellPath $request) {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-VTI-WEBSHELL-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = '_vti_<6hex>.aspx in ASP.NET-sensitive directory'
+                    SourceId = 'huntress'
+                }
+            }
             # IIS does not log arbitrary request headers by default. Custom W3C/proxy fields may retain X-Cmd.
             $xCmd = if ($row.ContainsKey('cs(X-Cmd)')) { $row['cs(X-Cmd)'] }
                 elseif ($row.ContainsKey('cs-x-cmd')) { $row['cs-x-cmd'] }
@@ -432,6 +450,13 @@ function Get-NemesFileRule {
     if ($WebRoot -and $File.Extension -ieq '.q7x') {
         [pscustomobject]@{ Rule = 'FILE-REPORTED-EXTENSION'; Indicator = '.q7x'; SourceId = 'socradar' }
     }
+    if ($WebRoot -and (Test-NemesVtiWebshellPath $File.FullName)) {
+        [pscustomobject]@{
+            Rule = 'FILE-VTI-WEBSHELL-PATTERN'
+            Indicator = '_vti_<6hex>.aspx in ASP.NET-sensitive directory'
+            SourceId = 'huntress'
+        }
+    }
     if ($File.FullName -match '(?i)[\\/]Temporary ASP\.NET Files[\\/]' -and
         $File.Name -match '^(?i:App_Web_.*\.dll|.*\.vb)$' -and
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
@@ -530,6 +555,6 @@ function ConvertTo-NemesCsvSafeRecord {
 }
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
-    Test-NemesRequest, Test-NemesProcess, Test-NemesDefenderDetection, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
+    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesProcess, Test-NemesDefenderDetection, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

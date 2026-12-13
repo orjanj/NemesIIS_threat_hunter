@@ -18,6 +18,9 @@ FROM logs-iis.access-*
       AND TO_LOWER(url.domain) == "google.com"
       AND user_agent.original LIKE "Chrome-*"
     )
+    OR (
+      request RLIKE ".*/(aspnet_client|system_web|config|app_start)/.*/_vti_[0-9a-f]{6}[.]aspx([?].*)?$"
+    )
 | KEEP @timestamp, host.name, source.ip, http.request.method, http.response.status_code, url.original, user_agent.original
 | SORT @timestamp ASC
 | LIMIT 1000

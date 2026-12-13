@@ -17,13 +17,15 @@ W3CIISLog
         and csHost =~ "google.com" and csUserAgent startswith "Chrome-",
     WebshellCommand = (Request matches regex @"[?&]p=" and Request matches regex @"[?&]c=(whoami|host|mk)(&|$)")
         or Request matches regex @"\.q7x(\?|$)",
+    VtiWebshell = Request matches regex @"(?i)(^|[/\\])(aspnet_client|system_web|config|app_start)[/\\].*[/\\]_vti_[0-9a-f]{6}\.aspx(?:[?#]|$)",
     XCmd = coalesce(column_ifexists("csXCmd", ""), column_ifexists("cs-X-Cmd", ""))
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
     or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
-    or RansomwareBeacon or isnotempty(XCmd)
+    or RansomwareBeacon or VtiWebshell or isnotempty(XCmd)
 | extend HuntReason = case(
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     RansomwareBeacon, "Huntress ransomware beacon request; correlate destination 198.211.104.54",
+    VtiWebshell, "Huntress _vti_<6hex>.aspx webshell pattern in ASP.NET-sensitive directory; legitimate similarly named files are possible",
     isnotempty(XCmd), "X-Cmd request header; custom IIS/WAF/proxy logging required, value alone is not proof",
     ExploitClient, "Reported exploit-client User-Agent; authorized testing can match",
     WebshellCommand, "Reported webshell password/command parameters or .q7x page (SOCRadar)",
