@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-12**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-13**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -25,6 +25,16 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Indicators and detections added 2026-12-13
+
+Hudson Rock's second-operation report publishes ten SHA-256 values for recovered operator-workspace evidence files and names eleven files in that workspace. Both sets are imported as **correlation** only: `batch_nemesis.py`, `refresh_shells.py`, `nemesis_hits.tsv`, `nemesis_results.tsv`, `nemesis_shells.tsv`, `shells_detail.tsv`, `nemesis_refresh.tsv`, `refresh_loop.log`, `nemesis.log`, `deliver.log` and `deliver_loop.log`. The hashes identify the published evidence copies; they do not establish that any file is malware or present on a compromised IIS server. No victim domain, retained identity or webshell route from the report is imported. The SOCRadar Radar record's additional non-hash row is a CVE reference, which is not a host indicator.
+
+N-able adds `proxy2.plexmex1bcd.tech`, `68.164.5.179`, the exact embedded-Python path `C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe`, and stronger role context for the existing `43.163.227.71` beacon. `http://45.86.68.64/1.ps1` and the `NEMESIIS-END` marker were already present and are not duplicated. N-able's public Ethereum RPC services (`eth.drpc.org`, `rpc.flashbots.net`, `rpc.mevblocker.io` and `eth.merkle.io`) are legitimate shared services, so SIEM queries treat Python communication with them as process-origin correlation rather than network block indicators.
+
+SANS ISC's `X-Cmd` observation is represented as `IIS-X-CMD-REQUEST` only when a custom IIS, WAF or proxy field preserves that request header. Standard IIS W3C logging omits it. A match alone does not prove command execution.
+
+Microsoft Defender Security Intelligence update `1.465.58.0` adds six severe NemesIIS signatures. The local hunter maps Operational events 1116/1117 for the exact names to `DEFENDER-NEMESIIS-DETECTION`. `Exploit:Python/CVE-2026-145705.FA!MTB`, ThreatID `2147984083`, maps separately to `DEFENDER-IIS2BLEED-DETECTION` and must not be treated as a NemesIIS signature. Authorized exploit testing can produce the same detections.
 
 The PowerShell text hunter uses case-insensitive literal matching with IP/domain/hash/name token boundaries and URL terminators. Only the explicitly labeled `staging-prefix` URL permits an arbitrary suffix. SIEM field comparisons should respect the source system's URL path case semantics.
 

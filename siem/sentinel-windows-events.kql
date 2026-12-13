@@ -1,11 +1,12 @@
 // Sentinel WindowsEvent table with EventData as a dynamic property bag.
-// Requires ingestion of Security 4688/4663/4698/4699 and/or Sysmon 1.
+// Requires ingestion of Security 4688/4663/4698/4699, Sysmon 1, and/or Defender 1116/1117.
 // This is NOT a query for the differently shaped SecurityEvent table.
 let Since = datetime(2026-12-08T00:00:00Z);
 WindowsEvent
 | where TimeGenerated between (Since .. now())
 | where (Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4688, 4663, 4698, 4699))
     or (Provider == "Microsoft-Windows-Sysmon" and EventID == 1)
+    or (Provider == "Microsoft-Windows-Windows Defender" and EventID in (1116, 1117))
 | extend Image = iff(EventID == 4688, tostring(EventData.NewProcessName),
         iff(EventID == 4663, tostring(EventData.ProcessName), tostring(EventData.Image))),
     Parent = iff(EventID == 4688, tostring(EventData.ParentProcessName), tostring(EventData.ParentImage)),
@@ -13,17 +14,36 @@ WindowsEvent
     ObjectName = tostring(EventData.ObjectName),
     AccessMask = tostring(EventData.AccessMask),
     TaskName = tostring(EventData.TaskName),
-    TaskContent = tostring(EventData.TaskContent)
+    TaskContent = tostring(EventData.TaskContent),
+    ThreatName = tostring(EventData["Threat Name"]),
+    ThreatId = tostring(EventData["Threat ID"])
 | where (EventID == 4663 and Image endswith @"\w3wp.exe"
         and ObjectName contains @"\WinSxS\" and ObjectName endswith @"\default.aspx")
     or (Parent endswith @"\w3wp.exe"
         and Image matches regex @"(?i)\\(vbc|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
     or CommandLine contains "NEMESIIS"
     or CommandLine contains "AutoGenKeys"
+    or (CommandLine contains "findstr"
+        and CommandLine contains "AWS_ACCESS_KEY_ID"
+        and CommandLine contains "AWS_SECRET_ACCESS_KEY"
+        and (CommandLine contains @"\inetpub\" or CommandLine contains "IIS" or CommandLine contains "webroot"))
     or (Image endswith @"\MSBuild.exe"
         and CommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b")
     or (EventID in (4698, 4699)
         and strcat(TaskName, " ", TaskContent) contains @"\Microsoft\Windows\DeviceHealth\")
+    or ThreatName in~ (
+        "Behavior:Win32/NemesIISBlobArtifacts.AA!nri",
+        "Behavior:Win32/NemesIISUriArtifacts.C!nri",
+        "Exploit:MSIL/IISNemes.gen",
+        "Exploit:Python/CVE-2026-142748.A!dha",
+        "Exploit:Python/CVE-2026-142748.B!dha",
+        "Exploit:Python/CVE-2026-142748.C!dha",
+        "Exploit:Python/CVE-2026-145705.FA!MTB")
+    or ThreatId == "2147984083"
+| extend Vulnerability = case(
+    ThreatName == "Exploit:Python/CVE-2026-145705.FA!MTB" or ThreatId == "2147984083", "IIS2Bleed CVE-2026-145705",
+    isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
+    "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,
-    ObjectName, AccessMask, TaskName
+    ObjectName, AccessMask, TaskName, ThreatName, ThreatId, Vulnerability
 | order by TimeGenerated asc

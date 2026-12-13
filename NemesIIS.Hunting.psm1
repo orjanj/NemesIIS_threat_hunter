@@ -173,11 +173,37 @@ function Test-NemesProcess {
     if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys|ValidationKeyInternal|DecryptionKeyInternal)') {
         'PROCESS-KEY-DISCOVERY'
     }
+    if ($CommandLine -match '(?i)\bfindstr(?:\.exe)?\b' -and
+        $CommandLine -match '(?i)AWS_ACCESS_KEY_ID' -and
+        $CommandLine -match '(?i)AWS_SECRET_ACCESS_KEY' -and
+        $CommandLine -match '(?i)(\\inetpub\\|IIS|webroot)') {
+        'PROCESS-CLOUD-CREDENTIAL-DISCOVERY'
+    }
     if ($Image -match '(?i)[/\\]temp[/\\]svchost\.exe$' -and $CommandLine -match '(?i)--(bypass|nosb)\b') {
         'PROCESS-TEMP-TDGATE-PIVOT'
     }
     if ($name -ieq 'msbuild.exe' -and $CommandLine -match '(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b') {
         'RANSOMWARE-MSBUILD-DEVICEHEALTH'
+    }
+}
+
+function Test-NemesDefenderDetection {
+    param([AllowEmptyString()][string]$ThreatName, [AllowEmptyString()][string]$ThreatId)
+    $nemesiis = @(
+        'Behavior:Win32/NemesIISBlobArtifacts.AA!nri',
+        'Behavior:Win32/NemesIISUriArtifacts.C!nri',
+        'Exploit:MSIL/IISNemes.gen',
+        'Exploit:Python/CVE-2026-142748.A!dha',
+        'Exploit:Python/CVE-2026-142748.B!dha',
+        'Exploit:Python/CVE-2026-142748.C!dha')
+    if ($ThreatName -in $nemesiis) {
+        [pscustomobject]@{ Rule = 'DEFENDER-NEMESIIS-DETECTION'; Vulnerability = 'CVE-2026-142748'; SourceId = 'microsoft-defender-release' }
+    }
+    elseif ($ThreatName -ieq 'Exploit:Python/CVE-2026-145705.FA!MTB' -or $ThreatId -eq '2147984083') {
+        [pscustomobject]@{ Rule = 'DEFENDER-IIS2BLEED-DETECTION'; Vulnerability = 'CVE-2026-145705'; SourceId = 'microsoft-defender-iis2bleed' }
+    }
+    elseif ($ThreatName -ieq 'Exploit:Win32/IISMemLeak.BT') {
+        [pscustomobject]@{ Rule = 'DEFENDER-CVE105519-DETECTION'; Vulnerability = 'CVE-2026-105519'; SourceId = 'msrc-105519' }
     }
 }
 
@@ -290,6 +316,18 @@ function Read-NemesW3CLog {
                     TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'High'
                     Evidence = $line; Indicator = 'GET /favicon.ico Host: google.com User-Agent: Chrome-*'
                     SourceId = 'huntress'
+                }
+            }
+            # IIS does not log arbitrary request headers by default. Custom W3C/proxy fields may retain X-Cmd.
+            $xCmd = if ($row.ContainsKey('cs(X-Cmd)')) { $row['cs(X-Cmd)'] }
+                elseif ($row.ContainsKey('cs-x-cmd')) { $row['cs-x-cmd'] }
+                elseif ($row.ContainsKey('X-Cmd')) { $row['X-Cmd'] }
+                else { '' }
+            if ($xCmd -and $xCmd -ne '-') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-X-CMD-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = "X-Cmd=$xCmd"; SourceId = 'sans-isc'
                 }
             }
             # IIS2Bleed (CVE-2026-145705): a 404 on an 8.3 short name (e.g. WEB~1.CON) caches the file,
@@ -492,6 +530,6 @@ function ConvertTo-NemesCsvSafeRecord {
 }
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
-    Test-NemesRequest, Test-NemesProcess, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
+    Test-NemesRequest, Test-NemesProcess, Test-NemesDefenderDetection, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

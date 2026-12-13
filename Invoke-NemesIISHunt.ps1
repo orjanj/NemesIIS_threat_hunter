@@ -352,6 +352,12 @@ function Read-EventSource {
                 else {
                     $text = ($data.Values | ForEach-Object { [string]$_ }) -join ' '
                     Find-TextIoc $text $location $time
+                    if ($LogName -eq 'Microsoft-Windows-Windows Defender/Operational' -and $event.Id -in @(1116, 1117)) {
+                        $detection = Test-NemesDefenderDetection ([string]$data['Threat Name']) ([string]$data['Threat ID'])
+                        if ($detection) {
+                            Add-Finding $detection.Rule $location "ThreatName=$($data['Threat Name']) ThreatID=$($data['Threat ID']) Vulnerability=$($detection.Vulnerability)" -Severity 'High' -TimeUtc $time -SourceId $detection.SourceId
+                        }
+                    }
                     if ($event.Id -eq 4104 -and $text -match '(?i)(machineKey|AutoGenKeys)' -and
                         $text -match '(?i)(findstr|reg\s+query|Get-ItemProperty)') {
                         Add-Finding 'SCRIPT-KEY-DISCOVERY' $location $text -TimeUtc $time -SourceId 'rapid7'
@@ -469,6 +475,7 @@ Invoke-Section 'Sysmon image loads by IIS workers' {
 }
 Invoke-Section 'PowerShell script blocks' { Read-EventSource 'Microsoft-Windows-PowerShell/Operational' @(4104) }
 Invoke-Section 'PowerShell Core script blocks' { Read-EventSource 'PowerShellCore/Operational' @(4104) }
+Invoke-Section 'Microsoft Defender detections' { Read-EventSource 'Microsoft-Windows-Windows Defender/Operational' @(1116, 1117) }
 Invoke-Section 'ASP.NET application errors' { Read-EventSource 'Application' @(1309) }
 # IIS2Bleed can crash HTTP.sys with bugcheck 0x3B (or 0x12E with fragment caching); many other causes exist.
 Invoke-Section 'Kernel bugchecks' { Read-EventSource 'System' @(1001) }
@@ -750,7 +757,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.5'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.6'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

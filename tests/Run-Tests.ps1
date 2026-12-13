@@ -132,6 +132,16 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'explorer.exe' 'cmd /c dir').Count -eq 0) 'Normal administrative cmd'
     Assert-True (@(Test-NemesProcess 'reg.exe' 'cmd.exe' 'reg query HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys /s') -contains 'PROCESS-KEY-DISCOVERY') 'Key-discovery command independent of direct parent'
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
+    Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i /c:"AWS_ACCESS_KEY_ID" /c:"AWS_SECRET_ACCESS_KEY" C:\inetpub\wwwroot\*') -contains 'PROCESS-CLOUD-CREDENTIAL-DISCOVERY') 'Huntress AWS credential-variable search'
+    Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY C:\temp\notes.txt').Count -eq 0) 'AWS search without IIS webroot is not the campaign rule'
+    $defenderNemes = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-142748.B!dha' '2147984129'
+    Assert-True ($defenderNemes.Rule -eq 'DEFENDER-NEMESIIS-DETECTION' -and $defenderNemes.Vulnerability -eq 'CVE-2026-142748') 'Microsoft signature classified as NemesIIS'
+    $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
+    Assert-True ($defenderBleed.Rule -eq 'DEFENDER-IIS2BLEED-DETECTION' -and $defenderBleed.Vulnerability -eq 'CVE-2026-145705') 'Microsoft IIS2Bleed signature kept separate'
+    Assert-True (@(Find-NemesTextIndicator '3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc batch_nemesis.py proxy2.plexmex1bcd.tech' $iocs |
+            Where-Object source_id -eq 'hudson-second-operation').Count -eq 2) 'Hudson evidence hash and filename'
+    Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
+            Where-Object { $_.type -eq 'filepath' -and $_.source_id -eq 'n-able' }).Count -eq 1) 'N-able embedded Python path'
     $data = ConvertFrom-NemesEventXml '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData><Data Name="NewProcessName">C:\Windows\cmd.exe</Data><Data Name="CommandLine">a&amp;b</Data><Data Name="ParentProcessName">w3wp.exe</Data></EventData></Event>'
     Assert-True ($data['CommandLine'] -eq 'a&b' -and $data['ParentProcessName'] -eq 'w3wp.exe') 'Event XML names and escaped command lines'
     $data = ConvertFrom-NemesEventXml '<Event><EventData><Data>3005</Data><Data>Cannot use a leading .. to exit above the top directory.</Data></EventData></Event>'
@@ -182,6 +192,13 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
         '2026-12-09 03:00:02 192.0.2.9 50002 192.0.2.1 443 HTTP/1.1 GET /x%E2%80%9D,1)%E2%80%A8Shared%20Sub%20New 400 - BadRequest /.../'
     ) | Set-Content $log -Encoding UTF8
     Assert-True (@(Read-NemesW3CLog $log $since $until $iocs).Count -eq 0) 'HTTPERR request predicate is limited to the cs-uri field'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query sc-status cs(X-Cmd)'
+        '2026-12-09 04:00:00 192.0.2.9 GET /default.aspx - 200 whoami'
+        '2026-12-09 04:00:01 192.0.2.9 GET /default.aspx - 200 -'
+    ) | Set-Content $log -Encoding UTF8
+    $xcmd = @(Read-NemesW3CLog $log $since $until $iocs | Where-Object Rule -eq 'IIS-X-CMD-REQUEST')
+    Assert-True ($xcmd.Count -eq 1 -and $xcmd[0].Line -eq 2 -and $xcmd[0].Indicator -eq 'X-Cmd=whoami') 'Custom X-Cmd field is reported without treating dash as a header'
     # IIS2Bleed correlation: short-name 404 then 206 from the same client within 30 seconds.
     $w3cHeader = '#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port c-ip sc-status sc-substatus sc-win32-status'
     @(

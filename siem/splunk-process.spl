@@ -7,6 +7,9 @@ index=YOUR_WINDOWS_INDEX earliest="12/08/2026:00:00:00" latest=now
     AND match(image,"(?i)\\\\(vbc|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|net|net1|netstat|route|tasklist|certutil|curl|findstr|reg|schtasks|wscript|cscript)[.]exe$"))
     OR match(command,"(?i)NEMESIIS|ENDNMSS|ARTEX-P5-|AutoGenKeys")
     OR (match(command,"(?i)findstr") AND match(command,"(?i)machineKey"))
+    OR (match(command,"(?i)findstr") AND match(command,"(?i)AWS_ACCESS_KEY_ID")
+        AND match(command,"(?i)AWS_SECRET_ACCESS_KEY")
+        AND (match(command,"(?i)\\\\inetpub\\\\") OR match(command,"(?i)IIS|webroot")))
     OR (match(image,"(?i)\\\\MSBuild[.]exe$") AND match(command,"(?i)\\\\DeviceHealth_[^\\\\]+\\\\project[.]xml\b"))
 | table _time host user image parent command
 | sort 0 _time
