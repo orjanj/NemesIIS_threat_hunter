@@ -151,6 +151,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True ($defender105519.Rule -eq 'DEFENDER-CVE105519-DETECTION' -and $defender105519.Vulnerability -eq 'CVE-2026-105519') 'Microsoft CVE-2026-105519 script signature classified separately'
     $defenderBehavior = Test-NemesDefenderDetection 'Behavior:Win32/SharePointLoadShell.G' ''
     Assert-True ($defenderBehavior.Rule -eq 'DEFENDER-IIS-BEHAVIOR' -and $defenderBehavior.Vulnerability -eq 'Not CVE-specific') 'Microsoft IIS behavior signature kept non-CVE-specific'
+    Assert-True (Test-NemesDefenderExclusionChange 'HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData\netsvc = 0x0') 'Defender 5007 reports reported miner exclusion path'
+    Assert-True (Test-NemesDefenderExclusionChange "New Value: Exclusions\Paths`nC:\ProgramData\netsvc\`n") 'Defender 5007 permits a trailing separator or newline'
+    Assert-True (-not (Test-NemesDefenderExclusionChange 'HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Processes\C:\ProgramData\netsvc.exe = 0x0')) 'Defender 5007 requires path exclusions'
+    Assert-True (-not (Test-NemesDefenderExclusionChange 'HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\ProgramData\netsvc-backup = 0x0')) 'Defender 5007 requires exact exclusion path boundary'
     Assert-True (@(Find-NemesTextIndicator '3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc batch_nemesis.py proxy2.plexmex1bcd.tech' $iocs |
             Where-Object source_id -eq 'hudson-second-operation').Count -eq 2) 'Hudson evidence hash and filename'
     Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
