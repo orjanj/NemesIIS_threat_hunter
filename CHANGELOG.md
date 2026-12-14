@@ -1,12 +1,15 @@
 # Changelog
 
+## 1.9.2 - 2026-12-14
+
+- Added historical detection for Defender Operational 5007 changes whose `New Value` adds the exact reported `C:\ProgramData\netsvc` path exclusion. The active exclusion check remains separate, and authorized policy is explicitly a false-positive case.
+- Documented Rapid7 Content Update `1900184066` as an authenticated, OS- and .NET-specific `mscorlib.dll` file-version assessment that does not confirm IIS, ASP.NET activation or runtime compilation. The existing Huntress mining-pool domain and exclusion path were deduplicated.
+
 ## 1.9 - 2026-12-14
 
 - Added Field Effect's observed `\inetpub\wwwroot\w<8hex>.aspx` webshell pattern to local file and Sysmon 11 hunting.
 - Added Unit 42's `X-ATOUXL` custom request-header pivot where W3C/WAF/proxy telemetry retains the field. Standard IIS W3C logging does not contain arbitrary headers.
 - Added Microsoft's `Behavior:Win32/SuspSharePointInstance.G` and `Behavior:Win32/SharePointLoadShell.G` as non-CVE-specific Defender behavior detections, plus four broad Defender XDR IIS alert titles in a separate hunting query.
-- Added historical detection for Defender Operational 5007 changes whose `New Value` adds the exact reported `C:\ProgramData\netsvc` path exclusion. The active exclusion check remains separate, and authorized policy is explicitly a false-positive case.
-- Documented Rapid7 Content Update `1900184066` as an authenticated, OS- and .NET-specific `mscorlib.dll` file-version assessment that does not confirm IIS, ASP.NET activation or runtime compilation. The existing Huntress mining-pool domain and exclusion path were deduplicated.
 - No new IP, domain, URL or hash values were identified; the register remains at 821 indicators.
 
 ## 1.8 - 2026-12-13
