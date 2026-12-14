@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.2 - 2026-12-14
+
+- Added historical detection for Defender Operational 5007 changes whose `New Value` adds the exact reported `C:\ProgramData\netsvc` path exclusion. The active exclusion check remains separate, and authorized policy is explicitly a false-positive case.
+- Documented Rapid7 Content Update `1900184066` as an authenticated, OS- and .NET-specific `mscorlib.dll` file-version assessment that does not confirm IIS, ASP.NET activation or runtime compilation. The existing Huntress mining-pool domain and exclusion path were deduplicated.
+
 ## 1.9 - 2026-12-14
 
 - Added Field Effect's observed `\inetpub\wwwroot\w<8hex>.aspx` webshell pattern to local file and Sysmon 11 hunting.
