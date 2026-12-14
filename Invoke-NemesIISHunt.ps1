@@ -352,6 +352,9 @@ function Read-EventSource {
                 else {
                     $text = ($data.Values | ForEach-Object { [string]$_ }) -join ' '
                     Find-TextIoc $text $location $time
+                    if ($event.Id -eq 11 -and (Test-NemesFieldEffectWebshellPath ([string]$data['TargetFilename']))) {
+                        Add-Finding 'SYSMON-FIELDEFFECT-WEBSHELL' $location "TargetFilename=$($data['TargetFilename'])" -TimeUtc $time -SourceId 'field-effect'
+                    }
                     if ($LogName -eq 'Microsoft-Windows-Windows Defender/Operational' -and $event.Id -in @(1116, 1117)) {
                         $detection = Test-NemesDefenderDetection ([string]$data['Threat Name']) ([string]$data['Threat ID'])
                         if ($detection) {

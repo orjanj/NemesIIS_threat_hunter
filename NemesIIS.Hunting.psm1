@@ -198,6 +198,12 @@ function Test-NemesVtiWebshellPath {
     return $false
 }
 
+function Test-NemesFieldEffectWebshellPath {
+    param([AllowEmptyString()][string]$Path)
+    $path = (ConvertFrom-NemesUrlEncoding $Path) -replace '\\', '/'
+    return $path -match '(?i)(^|/)inetpub/wwwroot/w[0-9a-f]{8}\.aspx(?:[?/#]|$)'
+}
+
 function Test-NemesDefenderDetection {
     param([AllowEmptyString()][string]$ThreatName, [AllowEmptyString()][string]$ThreatId)
     $nemesiis = @(
@@ -215,6 +221,12 @@ function Test-NemesDefenderDetection {
     }
     elseif ($ThreatName -in @('Exploit:Win32/IISMemLeak.BT', 'Exploit:Script/IISLeak.A')) {
         [pscustomobject]@{ Rule = 'DEFENDER-CVE105519-DETECTION'; Vulnerability = 'CVE-2026-105519'; SourceId = 'msrc-105519' }
+    }
+    elseif ($ThreatName -in @('Behavior:Win32/SuspSharePointInstance.G', 'Behavior:Win32/SharePointLoadShell.G')) {
+        [pscustomobject]@{
+            Rule = 'DEFENDER-IIS-BEHAVIOR'; Vulnerability = 'Not CVE-specific'
+            SourceId = 'microsoft-security-research'
+        }
     }
 }
 
@@ -337,6 +349,14 @@ function Read-NemesW3CLog {
                     SourceId = 'huntress'
                 }
             }
+            if (Test-NemesFieldEffectWebshellPath $request) {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-FIELDEFFECT-WEBSHELL-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = '\inetpub\wwwroot\w<8hex>.aspx'
+                    SourceId = 'field-effect'
+                }
+            }
             # IIS does not log arbitrary request headers by default. Custom W3C/proxy fields may retain X-Cmd.
             $xCmd = if ($row.ContainsKey('cs(X-Cmd)')) { $row['cs(X-Cmd)'] }
                 elseif ($row.ContainsKey('cs-x-cmd')) { $row['cs-x-cmd'] }
@@ -347,6 +367,17 @@ function Read-NemesW3CLog {
                     Kind = 'Finding'; Rule = 'IIS-X-CMD-REQUEST'; Line = $number
                     TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
                     Evidence = $line; Indicator = "X-Cmd=$xCmd"; SourceId = 'sans-isc'
+                }
+            }
+            $xAtouxl = if ($row.ContainsKey('cs(X-ATOUXL)')) { $row['cs(X-ATOUXL)'] }
+                elseif ($row.ContainsKey('cs-x-atouxl')) { $row['cs-x-atouxl'] }
+                elseif ($row.ContainsKey('X-ATOUXL')) { $row['X-ATOUXL'] }
+                else { '' }
+            if ($xAtouxl -and $xAtouxl -ne '-') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-X-ATOUXL-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = "X-ATOUXL=$xAtouxl"; SourceId = 'unit42'
                 }
             }
             # IIS2Bleed (CVE-2026-145705): a 404 on an 8.3 short name (e.g. WEB~1.CON) caches the file,
@@ -458,6 +489,13 @@ function Get-NemesFileRule {
             SourceId = 'huntress'
         }
     }
+    if ($WebRoot -and (Test-NemesFieldEffectWebshellPath $File.FullName)) {
+        [pscustomobject]@{
+            Rule = 'FILE-FIELDEFFECT-WEBSHELL-PATTERN'
+            Indicator = 'w<8hex>.aspx'
+            SourceId = 'field-effect'
+        }
+    }
     if ($File.FullName -match '(?i)[\\/]Temporary ASP\.NET Files[\\/]' -and
         $File.Name -match '^(?i:App_Web_.*\.dll|.*\.vb)$' -and
         ($File.CreationTimeUtc -ge $SinceUtc -or $File.LastWriteTimeUtc -ge $SinceUtc)) {
@@ -556,6 +594,6 @@ function ConvertTo-NemesCsvSafeRecord {
 }
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
-    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesProcess, Test-NemesDefenderDetection, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
+    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesProcess, Test-NemesDefenderDetection, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure
