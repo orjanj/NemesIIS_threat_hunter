@@ -36,11 +36,14 @@ MSRC's 12 December update confirms KB5143580 for Windows Server 2025, KB5143584 
 
 ## Behavioral detections added 2026-12-14
 
-The supplied updates add no unique IP, domain, URL or hash indicators. The register therefore remains at 821 rows, while three behavior pivots are covered:
+The supplied updates add no unique IP, domain, URL or hash indicators. The register therefore remains at 821 rows. Rapid7's `1900184066` vulnerability content is documented as an OS- and .NET-specific authenticated `mscorlib.dll` file-version assessment; it deliberately does not establish that IIS is installed, classic ASP.NET is enabled or runtime compilation is allowed. A vulnerable-component finding must therefore be separated from a confirmed exposed attack surface.
+
+Four behavior pivots are covered:
 
 - Field Effect's observed webshell filename shape `w[0-9a-f]{8}.aspx` under `\inetpub\wwwroot\` is available to the local file hunter and the Sysmon 11 query. The name and path are correlation evidence; legitimate application files can have the same shape.
 - Unit 42's custom HTTP header `X-ATOUXL` is hunted where IIS/WAF/proxy logging explicitly retains it. Standard IIS W3C fields do not contain arbitrary request headers, and an observed header is not compromise proof.
 - Microsoft's behavior names `Behavior:Win32/SuspSharePointInstance.G` and `Behavior:Win32/SharePointLoadShell.G` are mapped separately from CVE-specific signatures. The Defender alert titles `Possible IIS compromise`, `Suspicious IIS worker process behavior`, `IIS worker process loaded suspicious .NET assembly` and `Possible IIS web shell` are broad hunting leads and are kept in a dedicated query rather than the host-indicator register.
+- Huntress's `td-pool-01.f1push-eino.workers.dev` `/pool` mining destination and `C:\ProgramData\netsvc` exclusion attempt were already present. The local hunter and Sentinel now detect Defender Operational event 5007 only when `New Value` contains `Exclusions\Paths` and the exact reported directory. Current exclusion state is still checked separately; authorized policy can match both controls.
 
 ARTEX, `w3wp.exe -> MSBuild.exe`, repeated `vbc.exe`/`App_Web_*` compilation correlation, `AutoGenKeys`, TDGate, FinalNimAgent, Mallox and `.sorry` were already represented and are not duplicated.
 

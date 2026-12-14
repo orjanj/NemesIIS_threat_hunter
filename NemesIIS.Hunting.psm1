@@ -230,6 +230,12 @@ function Test-NemesDefenderDetection {
     }
 }
 
+function Test-NemesDefenderExclusionChange {
+    param([AllowEmptyString()][string]$NewValue)
+    return $NewValue -match '(?i)Exclusions[/\\]Paths' -and
+        $NewValue -match '(?i)C:\\ProgramData\\netsvc(?:\\|$|[^0-9A-Za-z_.-])'
+}
+
 function ConvertFrom-NemesEventXml {
     param([Parameter(Mandatory)][string]$Xml)
     $settings = [System.Xml.XmlReaderSettings]::new()
@@ -594,6 +600,6 @@ function ConvertTo-NemesCsvSafeRecord {
 }
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
-    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesProcess, Test-NemesDefenderDetection, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
+    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure
