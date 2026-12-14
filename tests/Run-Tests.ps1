@@ -140,12 +140,17 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (Test-NemesVtiWebshellPath '/Config/subdir/_VTI_ABCDEF.aspx?x=1') 'Huntress VTI request path is case-insensitive'
     Assert-True (-not (Test-NemesVtiWebshellPath '/Config/subdir/_vti_a1b2c.aspx')) 'VTI filename requires six hex characters'
     Assert-True (-not (Test-NemesVtiWebshellPath '/images/_vti_a1b2c3.aspx')) 'VTI filename requires a reported ASP.NET-sensitive directory'
+    Assert-True (Test-NemesFieldEffectWebshellPath 'C:\inetpub\wwwroot\w12ab34cd.aspx') 'Field Effect w<8hex>.aspx webshell path'
+    Assert-True (-not (Test-NemesFieldEffectWebshellPath 'C:\inetpub\wwwroot\site\w12ab34c.aspx')) 'Field Effect webshell name requires eight hex characters'
+    Assert-True (-not (Test-NemesFieldEffectWebshellPath 'C:\temp\w12ab34cd.aspx')) 'Field Effect path is limited to inetpub\wwwroot'
     $defenderNemes = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-142748.B!dha' '2147984129'
     Assert-True ($defenderNemes.Rule -eq 'DEFENDER-NEMESIIS-DETECTION' -and $defenderNemes.Vulnerability -eq 'CVE-2026-142748') 'Microsoft signature classified as NemesIIS'
     $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
     Assert-True ($defenderBleed.Rule -eq 'DEFENDER-IIS2BLEED-DETECTION' -and $defenderBleed.Vulnerability -eq 'CVE-2026-145705') 'Microsoft IIS2Bleed signature kept separate'
     $defender105519 = Test-NemesDefenderDetection 'Exploit:Script/IISLeak.A' ''
     Assert-True ($defender105519.Rule -eq 'DEFENDER-CVE105519-DETECTION' -and $defender105519.Vulnerability -eq 'CVE-2026-105519') 'Microsoft CVE-2026-105519 script signature classified separately'
+    $defenderBehavior = Test-NemesDefenderDetection 'Behavior:Win32/SharePointLoadShell.G' ''
+    Assert-True ($defenderBehavior.Rule -eq 'DEFENDER-IIS-BEHAVIOR' -and $defenderBehavior.Vulnerability -eq 'Not CVE-specific') 'Microsoft IIS behavior signature kept non-CVE-specific'
     Assert-True (@(Find-NemesTextIndicator '3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc batch_nemesis.py proxy2.plexmex1bcd.tech' $iocs |
             Where-Object source_id -eq 'hudson-second-operation').Count -eq 2) 'Hudson evidence hash and filename'
     Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
@@ -172,6 +177,13 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True ($hits.Count -eq 2) 'W3C header changes and time window; include HTTP 500 and 404'
     Assert-True ($hits[0].Line -eq 2 -and $hits[1].Line -eq 6) 'Exact evidence line locations'
     Assert-True ($hits[0].TimeUtc.EndsWith('Z')) 'W3C event timestamps are UTC'
+    $headerLog = Join-Path $temporary 'iis-headers.log'
+    @(
+        '#Fields: date time cs-uri-stem cs-uri-query c-ip cs(X-ATOUXL)'
+        '2026-12-09 03:00:00 /site/page.aspx - 192.0.2.1 distribution-marker'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $headerHits = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-X-ATOUXL-REQUEST')
+    Assert-True ($headerHits.Count -eq 1 -and $headerHits[0].Indicator -eq 'X-ATOUXL=distribution-marker') 'Unit 42 X-ATOUXL custom header'
     $writer = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite,
         [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
     try {
@@ -292,7 +304,7 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $other = Join-Path $temporary 'App_Web_elsewhere.dll'
     '' | Set-Content $other
     Assert-True (@(Get-NemesFileRule (Get-Item $other) $false $since $iocs).Count -eq 0) 'Compilation rule limited to Temporary ASP.NET Files'
-    $webFile = Join-Path $temporary 'w1234abcd.aspx'
+    $webFile = Join-Path $temporary 'recent-page.aspx'
     'Synthetic benign page' | Set-Content $webFile
     $file = Get-Item $webFile
     Assert-True (@(Get-NemesFileRule $file $true $since $iocs).Rule -contains 'FILE-RECENT-WEB') 'Recent web file'
@@ -301,6 +313,13 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $file.CreationTimeUtc = $since.AddDays(-2)
     $file.Refresh()
     Assert-True (@(Get-NemesFileRule $file $true ([datetime]::UtcNow.AddYears(1)) $iocs).Count -eq 0) 'Older web files do not match recent-web rule'
+    $fieldEffectRoot = Join-Path $temporary 'inetpub\wwwroot'
+    $null = New-Item -ItemType Directory -Path $fieldEffectRoot -Force
+    $fieldEffectWebshell = Join-Path $fieldEffectRoot 'w1234abcd.aspx'
+    'Synthetic benign page' | Set-Content $fieldEffectWebshell
+    $fieldEffectRules = @(Get-NemesFileRule (Get-Item $fieldEffectWebshell) $true ([datetime]::UtcNow.AddYears(1)) $iocs)
+    Assert-True ($fieldEffectRules.Rule -contains 'FILE-FIELDEFFECT-WEBSHELL-PATTERN') 'Field Effect webshell name in selected web root'
+    Assert-True (@(Get-NemesFileRule (Get-Item $fieldEffectWebshell) $false ([datetime]::UtcNow.AddYears(1)) $iocs).Count -eq 0) 'Field Effect webshell name outside web roots is not flagged'
     $markerFile = Join-Path $temporary 'KB123456.tmp'
     '' | Set-Content $markerFile
     Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Reported temporary output filename'

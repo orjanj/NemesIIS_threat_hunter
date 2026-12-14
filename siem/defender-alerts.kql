@@ -1,0 +1,11 @@
+// Microsoft Defender XDR advanced hunting. Alert titles are behavioral leads, not CVE-specific IoCs.
+let Since = datetime(2026-12-08T00:00:00Z);
+AlertInfo
+| where Timestamp between (Since .. now())
+| where Title in~ (
+    "Possible IIS compromise",
+    "Suspicious IIS worker process behavior",
+    "IIS worker process loaded suspicious .NET assembly",
+    "Possible IIS web shell")
+| project Timestamp, Title, AlertId, Severity, DetectionSource, ServiceSource
+| order by Timestamp asc

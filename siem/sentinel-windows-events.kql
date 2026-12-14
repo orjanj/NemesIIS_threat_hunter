@@ -40,13 +40,20 @@ WindowsEvent
         "Exploit:Python/CVE-2026-142748.C!dha",
         "Exploit:Python/CVE-2026-145705.FA!MTB",
         "Exploit:Win32/IISMemLeak.BT",
-        "Exploit:Script/IISLeak.A")
+        "Exploit:Script/IISLeak.A",
+        "Behavior:Win32/SuspSharePointInstance.G",
+        "Behavior:Win32/SharePointLoadShell.G")
     or ThreatId == "2147984083"
     or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](aspnet_client|system_web|config|app_start)[\\].*[\\]_vti_[0-9a-f]{6}\.aspx$")
+    or (EventID == 11
+        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]inetpub[\\]wwwroot[\\]w[0-9a-f]{8}\.aspx$")
 | extend Vulnerability = case(
     ThreatName == "Exploit:Python/CVE-2026-145705.FA!MTB" or ThreatId == "2147984083", "IIS2Bleed CVE-2026-145705",
     ThreatName in~ ("Exploit:Win32/IISMemLeak.BT", "Exploit:Script/IISLeak.A"), "CVE-2026-105519",
+    ThreatName in~ (
+        "Behavior:Win32/SuspSharePointInstance.G",
+        "Behavior:Win32/SharePointLoadShell.G"), "IIS behavior; not CVE-specific",
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,

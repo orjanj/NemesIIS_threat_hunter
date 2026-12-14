@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9 - 2026-12-14
+
+- Added Field Effect's observed `\inetpub\wwwroot\w<8hex>.aspx` webshell pattern to local file and Sysmon 11 hunting.
+- Added Unit 42's `X-ATOUXL` custom request-header pivot where W3C/WAF/proxy telemetry retains the field. Standard IIS W3C logging does not contain arbitrary headers.
+- Added Microsoft's `Behavior:Win32/SuspSharePointInstance.G` and `Behavior:Win32/SharePointLoadShell.G` as non-CVE-specific Defender behavior detections, plus four broad Defender XDR IIS alert titles in a separate hunting query.
+- No new IP, domain, URL or hash values were identified; the register remains at 821 indicators.
+
 ## 1.8 - 2026-12-13
 
 - Added five HoneyLabs sensor-observed source addresses (`189.24.66.66`, `45.67.86.85`, `179.236.99.85`, `150.241.246.7`, `95.135.181.100`) as correlation leads and the `nemesiis-go` exploit-client User-Agent as a scanner indicator.

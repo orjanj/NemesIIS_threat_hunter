@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-13**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-14**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -33,6 +33,16 @@ Huntress documents `_vti_[0-9a-fA-F]{6}.aspx` webshells in the directories `aspn
 The separately reported network values were already present: `c05.45-39-198-18.sslip.io`, `38.102.85.181`, and `129.226.91.205` with port 8081. They remain single deduplicated rows.
 
 MSRC's 12 December update confirms KB5143580 for Windows Server 2025, KB5143584 for Windows Server 2022 including Hotpatch, and KB5143588 for Windows Server 2025 Hotpatch. The December 10 Windows update for CVE-2026-105519 and the December 8 .NET Framework update for CVE-2026-142748 are separate and both must be installed where applicable. A completed full server restart is required; restarting IIS or recycling application pools is insufficient. Follow the package-specific instructions for Hotpatch systems.
+
+## Behavioral detections added 2026-12-14
+
+The supplied updates add no unique IP, domain, URL or hash indicators. The register therefore remains at 821 rows, while three behavior pivots are covered:
+
+- Field Effect's observed webshell filename shape `w[0-9a-f]{8}.aspx` under `\inetpub\wwwroot\` is available to the local file hunter and the Sysmon 11 query. The name and path are correlation evidence; legitimate application files can have the same shape.
+- Unit 42's custom HTTP header `X-ATOUXL` is hunted where IIS/WAF/proxy logging explicitly retains it. Standard IIS W3C fields do not contain arbitrary request headers, and an observed header is not compromise proof.
+- Microsoft's behavior names `Behavior:Win32/SuspSharePointInstance.G` and `Behavior:Win32/SharePointLoadShell.G` are mapped separately from CVE-specific signatures. The Defender alert titles `Possible IIS compromise`, `Suspicious IIS worker process behavior`, `IIS worker process loaded suspicious .NET assembly` and `Possible IIS web shell` are broad hunting leads and are kept in a dedicated query rather than the host-indicator register.
+
+ARTEX, `w3wp.exe -> MSBuild.exe`, repeated `vbc.exe`/`App_Web_*` compilation correlation, `AutoGenKeys`, TDGate, FinalNimAgent, Mallox and `.sorry` were already represented and are not duplicated.
 
 ## HoneyLabs and detection coverage added 2026-12-13
 
@@ -187,7 +197,7 @@ CVE-2026-105519 is an IIS path-equivalence bug (CWE-41) that lets an unauthentic
 - **Log correlation (`CVE105519-AUTHZ-BYPASS`):** 302, 401 or 403 on a path, then 200 with an empty `cs-username` on a different spelling of the same path, from the same client to the same server within 15 minutes.
 - **Cookieless tokens (`CVE105519-COOKIELESS-TOKEN`):** `(S(`, `(X(`, `(A(` or `(F(` in request paths; `.ashx` requests carrying them are `High`. Requests matching the NemesIIS stale-query shape are reported once, as `IIS-REQUEST-COOKIELESS`.
 - **Exposure inventory:** web.config files enabling Forms authentication and files denying anonymous users. Equixly's host guidance (w3wp children such as `cmd.exe`, `powershell.exe`, `whoami`, `certutil`; new `.aspx`, `.ashx`, `.config` files under web roots) is already covered by the NemesIIS process and file rules.
-- **Microsoft Defender names:** Microsoft's guidance lists the antivirus signature `Exploit:Win32/IISMemLeak.BT` and MDE alerts such as "IIS worker process loaded suspicious .NET assembly" and "Possible IIS web shell". Search Defender alert history for them; the collector does not read Defender detections.
+- **Microsoft Defender names:** Microsoft's guidance lists the antivirus signature `Exploit:Win32/IISMemLeak.BT` and broad MDE alert titles such as "IIS worker process loaded suspicious .NET assembly" and "Possible IIS web shell". Search Defender alert history for them; titles are not CVE-specific indicators.
 - **Vendor review:** mnemonic, Truesec, Aviatrix, Orca, Dynatrace, Acronis, FortiGuard (IPS signatures 63842 and 64189 only), SOC Prime, Tenable and Unit 42 add no new IPs, hashes or log patterns for CVE-2026-145705 or CVE-2026-105519. Akamai, Dark Reading, Armis and Sophos were not readable.
 
 ## Request-layer behaviors
