@@ -10,6 +10,11 @@ DeviceProcessEvents
         and ProcessCommandLine contains "AWS_ACCESS_KEY_ID"
         and ProcessCommandLine contains "AWS_SECRET_ACCESS_KEY"
         and (ProcessCommandLine contains @"\inetpub\" or ProcessCommandLine contains "IIS"),
+    WebrootSecretDiscovery = FileName =~ "findstr.exe"
+        and (InitiatingProcessFileName =~ "w3wp.exe"
+            or ProcessCommandLine contains @"\inetpub\"
+            or ProcessCommandLine contains "webroot")
+        and ProcessCommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)",
     CampaignMarker = ProcessCommandLine has_any ("NEMESIIS", "ENDNMSS")
         or ProcessCommandLine contains "ARTEX-P5-",
     RansomwareDeviceHealth = FileName =~ "MSBuild.exe"
@@ -20,9 +25,10 @@ DeviceProcessEvents
     "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
     or (WorkerChild and FileName =~ "MSBuild.exe")
-    or KeyDiscovery or CloudCredentialDiscovery or CampaignMarker or RansomwareDeviceHealth
+    or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker or RansomwareDeviceHealth
 | extend HuntReason = case(KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
+    WebrootSecretDiscovery, "Potential database/application secret search in IIS/webroot context; authorized audits can match",
     RansomwareDeviceHealth, "Huntress DeviceHealth ransomware MSBuild project",
     CampaignMarker, "Campaign marker; authorized testing can match",
     FileName =~ "vbc.exe", "Compiler lead; normal ASP.NET compilation can match",

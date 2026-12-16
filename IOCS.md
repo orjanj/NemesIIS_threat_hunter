@@ -47,6 +47,16 @@ Four behavior pivots are covered:
 
 ARTEX, `w3wp.exe -> MSBuild.exe`, repeated `vbc.exe`/`App_Web_*` compilation correlation, `AutoGenKeys`, TDGate, FinalNimAgent, Mallox and `.sorry` were already represented and are not duplicated.
 
+## Findings reviewed 2026-12-15
+
+HoneyLabs' updated counts did not add indicators: `150.241.246.7` (339 honeypot sessions; last observed 2026-12-14 17:42 UTC) and `45.67.86.85` (505 sessions; last observed 05:35 UTC) were already registered as correlation leads. The `nemesiis-go` and `nemesiis-cve-2026-142748-poc` User-Agents were also already registered and are covered by the IIS W3C SIEM query. Honeypot activity is not evidence of production compromise; authorized testing can produce these User-Agents.
+
+Ben Young's IIS2Bleed-related report adds two SHA-256 values for `s.aspx` and `vnrr0x.aspx`, plus the `X-Trace-Id` value `8620796c23fe3517f5235d17db347aff`. The hashes identify reported evidence samples and are recorded as correlation only: CVE-specific attribution and malware status are unconfirmed. The header value appeared in blocked attempts; hunt it only in retained WAF/proxy/custom-header telemetry, since standard IIS W3C logging does not store arbitrary headers. A match can result from authorized testing.
+
+Microsoft's six `Exploit:Script/IISNemes.*` variants (`A!gen`, `A!exchg`, `A!sp`, `BB`, `BC`, `BD`) are now mapped to NemesIIS Defender events. The independent CVE-2026-105519 patch update records Canadian corrected minimum Windows Server builds (2016 `14393.9784`, 2019 `17763.9625`, 2022 `20348.6019`, 2025 `26100.34034`), the Azure App Service Windows platform update on December 11 (application restart required), and the need to inventory affected Visual Studio/IIS Express installations. These details do not alter the separate Windows and .NET update requirements.
+
+SentinelOne's December 14 update says campaign-specific detections require Agent LSU and automatic blocking requires Protect mode. It confirms Chisel tunneling and internal LDAP, Kerberos, Global Catalog and SMB discovery. The `chisel.exe` plus destination-port query is an inferred hunt, not a vendor detection or confirmed NemesIIS-specific rule; authorized tunneling can match. Huntress's `findstr.exe` searches for AWS credentials, `machineKey` and database secrets in web roots informed a process pivot; authorized secret audits can match. Microsoft-reported IIS process failures should be correlated with suspicious requests and WAS 5011, since ordinary worker crashes are common. CERT-In's IIS2Bleed probing and Weaxor reporting are retained as campaign context only; successful exploitation and CVE-specific ransomware attribution are not established. Microsoft's observed ARTEX use remains a TTP, not a new IoC.
+
 ## HoneyLabs and detection coverage added 2026-12-13
 
 Five updated HoneyLabs sensor source addresses are added as **correlation** leads: `189.24.66.66`, `45.67.86.85`, `179.236.99.85`, `150.241.246.7` and `95.135.181.100`. The `nemesiis-go` User-Agent is a scanner indicator. Exact User-Agent matching is preferred in SIEMs; authorized vulnerability testing can produce the same value.
@@ -257,7 +267,7 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 ## Curation decisions and limitations
 
 - **No template campaign indicators were copied.** Only source domains and the general defensive workflow informed research.
-- **No separate IIS2Bleed indicators.** Some sources discuss both vulnerabilities, but this register does not merge them.
+- **No IIS2Bleed exploit-source or infrastructure set is merged into NemesIIS.** The two Ben Young SHA-256 values are retained as correlation-only evidence-file identities with CVE-specific attribution explicitly unconfirmed.
 - **No guessed repairs:** Rapid7's malformed `38.91.107.[.]112` is not normalized by deleting the extra dot. The valid `38.91.107.112` row is independently sourced to eSentire.
 - Rapid7 lists `67.220.7.79`; eSentire lists `67.220.72.79`. Both literal values are preserved separately with source context; neither is silently substituted. Coralogix's independent list also contains `67.220.72.79`, which supports eSentire's value, but `67.220.7.79` is retained because it is still printed by Rapid7.
 - Generic proof-of-execution strings such as `NEMESIIS` and `RCE:` are not added as standalone markers; the more specific campaign markers already in the register cover them with fewer false positives.
@@ -273,7 +283,7 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 
 ## Source review
 
-All ten supplied source URLs are recorded in [sources.json](./indicators/sources.json), including retrieval limitations. N-able returned HTTP 403. MSRC returned only its JavaScript shell; Microsoft's readable .NET update notes independently confirmed the CVE and update matrix.
+Supplied source URLs are recorded in [sources.json](./indicators/sources.json), including retrieval limitations. N-able returned HTTP 403. MSRC returned only its JavaScript shell; Microsoft's readable .NET update notes independently confirmed the CVE and update matrix.
 
 Additional reporting located using domains represented in the reference template:
 

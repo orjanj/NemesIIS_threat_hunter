@@ -6,6 +6,7 @@ AlertInfo
     "Possible IIS compromise",
     "Suspicious IIS worker process behavior",
     "IIS worker process loaded suspicious .NET assembly",
-    "Possible IIS web shell")
+    "Possible IIS web shell",
+    "Possible web server post-exploitation activity")
 | project Timestamp, Title, AlertId, Severity, DetectionSource, ServiceSource
 | order by Timestamp asc

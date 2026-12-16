@@ -136,6 +136,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i /c:"AWS_ACCESS_KEY_ID" /c:"AWS_SECRET_ACCESS_KEY" C:\inetpub\wwwroot\*') -contains 'PROCESS-CLOUD-CREDENTIAL-DISCOVERY') 'Huntress AWS credential-variable search'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY C:\temp\notes.txt').Count -eq 0) 'AWS search without IIS webroot is not the campaign rule'
+    Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i connectionStrings C:\inetpub\wwwroot\*') -contains 'PROCESS-WEBROOT-SECRET-DISCOVERY') 'Huntress database-secret search under IIS ancestry'
+    Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr password C:\temp\notes.txt').Count -eq 0) 'Generic password search outside IIS is not the campaign rule'
     Assert-True (Test-NemesVtiWebshellPath 'C:\inetpub\wwwroot\aspnet_client\system_web\_vti_a1b2c3.aspx') 'Huntress VTI webshell path'
     Assert-True (Test-NemesVtiWebshellPath '/Config/subdir/_VTI_ABCDEF.aspx?x=1') 'Huntress VTI request path is case-insensitive'
     Assert-True (-not (Test-NemesVtiWebshellPath '/Config/subdir/_vti_a1b2c.aspx')) 'VTI filename requires six hex characters'
@@ -145,6 +147,11 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (-not (Test-NemesFieldEffectWebshellPath 'C:\temp\w12ab34cd.aspx')) 'Field Effect path is limited to inetpub\wwwroot'
     $defenderNemes = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-142748.B!dha' '2147984129'
     Assert-True ($defenderNemes.Rule -eq 'DEFENDER-NEMESIIS-DETECTION' -and $defenderNemes.Vulnerability -eq 'CVE-2026-142748') 'Microsoft signature classified as NemesIIS'
+    foreach ($variant in @('A!gen', 'A!exchg', 'A!sp', 'BB', 'BC', 'BD')) {
+        $signature = Test-NemesDefenderDetection "Exploit:Script/IISNemes.$variant" ''
+        Assert-True ($signature.Rule -eq 'DEFENDER-NEMESIIS-DETECTION') "Microsoft Exploit:Script/IISNemes.$variant signature"
+    }
+    Assert-True ($null -eq (Test-NemesDefenderDetection 'Exploit:Script/IISNemes.UNKNOWN' '')) 'Unknown IISNemes variant is not implicitly classified'
     $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
     Assert-True ($defenderBleed.Rule -eq 'DEFENDER-IIS2BLEED-DETECTION' -and $defenderBleed.Vulnerability -eq 'CVE-2026-145705') 'Microsoft IIS2Bleed signature kept separate'
     $defender105519 = Test-NemesDefenderDetection 'Exploit:Script/IISLeak.A' ''
@@ -160,6 +167,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
             Where-Object { $_.type -eq 'filepath' -and $_.source_id -eq 'n-able' }).Count -eq 1) 'N-able embedded Python path'
     Assert-True (@(Find-NemesTextIndicator 'User-Agent: nemesiis-go' $iocs | Where-Object type -eq 'user_agent').value -contains 'nemesiis-go') 'HoneyLabs nemesiis-go User-Agent'
+    Assert-True (@(Find-NemesTextIndicator 'X-Trace-Id: 8620796c23fe3517f5235d17db347aff' $iocs | Where-Object source_id -eq 'benyoung-iis2bleed').Count -eq 1) 'Ben Young X-Trace-Id marker'
+    Assert-True (@(Find-NemesTextIndicator '6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819 DBA6791F415DADE18738C9F5211EE8E3397ED601DDFF13B65CD9270FE61200EC' $iocs |
+            Where-Object { $_.type -eq 'sha256' -and $_.source_id -eq 'benyoung-iis2bleed' }).Count -eq 2) 'Ben Young IIS2Bleed-related evidence hashes'
     Assert-True (@(Find-NemesTextIndicator 'sources 189.24.66.66 and 95.135.181.100' $iocs |
             Where-Object { $_.type -eq 'ipv4' -and $_.source_id -eq 'honeylabs' }).Count -eq 2) 'HoneyLabs sensor source addresses'
     $data = ConvertFrom-NemesEventXml '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData><Data Name="NewProcessName">C:\Windows\cmd.exe</Data><Data Name="CommandLine">a&amp;b</Data><Data Name="ParentProcessName">w3wp.exe</Data></EventData></Event>'

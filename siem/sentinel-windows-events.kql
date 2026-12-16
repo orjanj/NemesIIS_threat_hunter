@@ -28,6 +28,9 @@ WindowsEvent
         and CommandLine contains "AWS_ACCESS_KEY_ID"
         and CommandLine contains "AWS_SECRET_ACCESS_KEY"
         and (CommandLine contains @"\inetpub\" or CommandLine contains "IIS" or CommandLine contains "webroot"))
+    or (Image endswith @"\findstr.exe"
+        and (Parent endswith @"\w3wp.exe" or CommandLine contains @"\inetpub\" or CommandLine contains "webroot")
+        and CommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)")
     or (Image endswith @"\MSBuild.exe"
         and CommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b")
     or (EventID in (4698, 4699)
@@ -39,6 +42,12 @@ WindowsEvent
         "Exploit:Python/CVE-2026-142748.A!dha",
         "Exploit:Python/CVE-2026-142748.B!dha",
         "Exploit:Python/CVE-2026-142748.C!dha",
+        "Exploit:Script/IISNemes.A!gen",
+        "Exploit:Script/IISNemes.A!exchg",
+        "Exploit:Script/IISNemes.A!sp",
+        "Exploit:Script/IISNemes.BB",
+        "Exploit:Script/IISNemes.BC",
+        "Exploit:Script/IISNemes.BD",
         "Exploit:Python/CVE-2026-145705.FA!MTB",
         "Exploit:Win32/IISMemLeak.BT",
         "Exploit:Script/IISLeak.A",

@@ -21,14 +21,17 @@ W3CIISLog
         or Request matches regex @"\.q7x(\?|$)",
     VtiWebshell = Request matches regex @"(?i)(^|[/\\])(aspnet_client|system_web|config|app_start)[/\\].*[/\\]_vti_[0-9a-f]{6}\.aspx(?:[?#]|$)",
     XCmd = coalesce(column_ifexists("csXCmd", ""), column_ifexists("cs-X-Cmd", "")),
-    XAtouxl = coalesce(column_ifexists("csXATOUXL", ""), column_ifexists("cs-X-ATOUXL", ""))
+    XAtouxl = coalesce(column_ifexists("csXATOUXL", ""), column_ifexists("cs-X-ATOUXL", "")),
+    XTraceId = coalesce(column_ifexists("csXTraceId", ""), column_ifexists("cs-X-Trace-Id", ""))
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
     or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
     or RansomwareBeacon or VtiWebshell or isnotempty(XCmd) or isnotempty(XAtouxl)
+    or XTraceId == "8620796c23fe3517f5235d17db347aff"
 | extend HuntReason = case(
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     RansomwareBeacon, "Huntress ransomware beacon request; correlate destination 198.211.104.54",
     VtiWebshell, "Huntress _vti_<6hex>.aspx webshell pattern in ASP.NET-sensitive directory; legitimate similarly named files are possible",
+    XTraceId == "8620796c23fe3517f5235d17db347aff", "X-Trace-Id observed in blocked IIS2Bleed-related requests; custom header telemetry required and authorized testing can match",
     isnotempty(XCmd), "X-Cmd request header; custom IIS/WAF/proxy logging required, value alone is not proof",
     isnotempty(XAtouxl), "X-ATOUXL request header; reported with ransomware distribution, custom header logging required",
     ExploitClient, "Reported exploit-client User-Agent; authorized testing can match",
@@ -36,5 +39,5 @@ W3CIISLog
     WinSxS, "WinSxS path pivot only",
     "Cookieless-session rewrite shape; probing or partial chain")
 | project TimeGenerated, Computer, cIP, csMethod, csUriStem, csUriQuery, csHost,
-    scStatus, csUserAgent, HuntReason
+    scStatus, csUserAgent, XTraceId, HuntReason
 | order by TimeGenerated asc

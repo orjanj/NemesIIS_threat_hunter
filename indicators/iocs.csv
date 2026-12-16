@@ -52,9 +52,9 @@ ipv4,132.243.175.158,payload-host,reported-malicious,huntress-csv,FinalNimAgent.
 ipv4,129.226.91.205,reverse-shell,reported-malicious,huntress,Port 8081
 ipv4,38.102.85.181,payload-host,reported-malicious,huntress,Invoke-ConPtyShell
 ipv4,189.24.66.66,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
-ipv4,45.67.86.85,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,45.67.86.85,exploit-source,correlation,honeylabs,HoneyLabs observed 505 honeypot sessions; last observed 2026-12-14 05:35 UTC; validate authorized scanning and timing
 ipv4,179.236.99.85,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
-ipv4,150.241.246.7,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,150.241.246.7,exploit-source,correlation,honeylabs,HoneyLabs observed 339 honeypot sessions; last observed 2026-12-14 17:42 UTC; validate authorized scanning and timing
 ipv4,95.135.181.100,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
 ipv4,45.39.198.18,payload-host,reported-malicious,huntress,install.ps1
 ipv4,134.255.225.217,payload-host,reported-malicious,huntress-csv,Port 8082; miner and configuration
@@ -173,6 +173,9 @@ sha256,b97191ad4bdd5a681304d037e1d09870dca0a82a7c35f98cdc69b3b53c770410,payload,
 sha256,42f6ad2519861fa5a4b95ec8bebc6f37c600c6f68acccb1410e0becf990603c7,loader,reported-malicious,acronis,Decrypted WinWatchdog second stage (memory_loader.dll); also listed by Elastic
 sha256,874821f875cd379afcc8a041aeae03233b1ca38e70ce813f1695253ba9ba3235,payload,reported-malicious,elastic-posthunt,agent.exe / logon32.exe
 sha256,b42cb4f7c7f085403e2e4fa58df1f5e781807bc13021ea982ba0ecea3e97352f,dual-use-tool,correlation,elastic-posthunt,nxc.exe (NetExec); dual-use post-exploitation tool
+sha256,6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819,webshell,correlation,benyoung-iis2bleed,s.aspx evidence sample; IIS2Bleed-related reporting, CVE-specific attribution unconfirmed; validate against sample
+sha256,dba6791f415dade18738c9f5211ee8e3397ed601ddff13b65cd9270fe61200ec,assembly-loader,correlation,benyoung-iis2bleed,vnrr0x.aspx evidence sample; IIS2Bleed-related reporting, CVE-specific attribution unconfirmed; validate against sample
+marker,8620796c23fe3517f5235d17db347aff,http-header,correlation,benyoung-iis2bleed,X-Trace-Id value seen in blocked attempts on 2026-12-12 to 2026-12-13; authorized testing can match
 sha256,d5046cdc58e9defb778d7c2eda85fcabf03d50dfd8f9cefb3b1f5b03fe1718ec,payload,reported-malicious,elastic-posthunt,D1.exe; execution prevented by Elastic
 sha256,d68da6f6700869d5bae41a9df9eb88ae2c6d58fa3ca57f527e7d3ee9e8f83bc8,payload,reported-malicious,elastic-posthunt,C.exe; execution prevented by Elastic
 sha256,2f87b0754e7e7dae88e753e29a890d65f0c3edcb6fe688fc97fd8237afb71495,payload,reported-malicious,elastic-posthunt,D4.exe; execution prevented by Elastic

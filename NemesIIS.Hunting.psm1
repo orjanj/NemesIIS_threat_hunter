@@ -180,6 +180,11 @@ function Test-NemesProcess {
         $CommandLine -match '(?i)(\\inetpub\\|IIS|webroot)') {
         'PROCESS-CLOUD-CREDENTIAL-DISCOVERY'
     }
+    if ($name -ieq 'findstr.exe' -and
+        ($parent -ieq 'w3wp.exe' -or $CommandLine -match '(?i)(\\inetpub\\|IIS|webroot)') -and
+        $CommandLine -match '(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)') {
+        'PROCESS-WEBROOT-SECRET-DISCOVERY'
+    }
     if ($Image -match '(?i)[/\\]temp[/\\]svchost\.exe$' -and $CommandLine -match '(?i)--(bypass|nosb)\b') {
         'PROCESS-TEMP-TDGATE-PIVOT'
     }
@@ -214,6 +219,9 @@ function Test-NemesDefenderDetection {
         'Exploit:Python/CVE-2026-142748.B!dha',
         'Exploit:Python/CVE-2026-142748.C!dha')
     if ($ThreatName -in $nemesiis) {
+        [pscustomobject]@{ Rule = 'DEFENDER-NEMESIIS-DETECTION'; Vulnerability = 'CVE-2026-142748'; SourceId = 'microsoft-defender-release' }
+    }
+    elseif ($ThreatName -match '(?i)^Exploit:Script/IISNemes\.(A!gen|A!exchg|A!sp|BB|BC|BD)$') {
         [pscustomobject]@{ Rule = 'DEFENDER-NEMESIIS-DETECTION'; Vulnerability = 'CVE-2026-142748'; SourceId = 'microsoft-defender-release' }
     }
     elseif ($ThreatName -ieq 'Exploit:Python/CVE-2026-145705.FA!MTB' -or $ThreatId -eq '2147984083') {
