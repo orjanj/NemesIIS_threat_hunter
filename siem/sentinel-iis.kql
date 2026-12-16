@@ -19,19 +19,45 @@ W3CIISLog
         and csHost =~ "google.com" and csUserAgent startswith "Chrome-",
     WebshellCommand = (Request matches regex @"[?&]p=" and Request matches regex @"[?&]c=(whoami|host|mk)(&|$)")
         or Request matches regex @"\.q7x(\?|$)",
+    ClientWebServicProbe = Request contains "/clientwebservic/",
+    AspzProbe = Request matches regex @"\.aspz([?#]|$)",
     VtiWebshell = Request matches regex @"(?i)(^|[/\\])(aspnet_client|system_web|config|app_start)[/\\].*[/\\]_vti_[0-9a-f]{6}\.aspx(?:[?#]|$)",
     XCmd = coalesce(column_ifexists("csXCmd", ""), column_ifexists("cs-X-Cmd", "")),
     XAtouxl = coalesce(column_ifexists("csXATOUXL", ""), column_ifexists("cs-X-ATOUXL", "")),
-    XTraceId = coalesce(column_ifexists("csXTraceId", ""), column_ifexists("cs-X-Trace-Id", ""))
+    XTraceId = coalesce(column_ifexists("csXTraceId", ""), column_ifexists("cs-X-Trace-Id", "")),
+    X_C = coalesce(column_ifexists("csXC", ""), column_ifexists("cs-X-C", "")),
+    X_NT = coalesce(column_ifexists("csXNT", ""), column_ifexists("cs-X-NT", "")),
+    X_NemesIIS = coalesce(column_ifexists("csXNemesIIS", ""), column_ifexists("cs-X-NemesIIS", "")),
+    X_BEEWOS = coalesce(column_ifexists("csXBEEWOS", ""), column_ifexists("cs-X-BEEWOS", "")),
+    X_XPRKPD = coalesce(column_ifexists("csXXPRKPD", ""), column_ifexists("cs-X-XPRKPD", "")),
+    X_JBWHIR = coalesce(column_ifexists("csXJBWHIR", ""), column_ifexists("cs-X-JBWHIR", ""))
+| extend HasReportedCustomHeader =
+        (isnotempty(X_C) and X_C != "-")
+        or (isnotempty(X_NT) and X_NT != "-")
+        or (isnotempty(X_NemesIIS) and X_NemesIIS != "-")
+        or (isnotempty(X_BEEWOS) and X_BEEWOS != "-")
+        or (isnotempty(X_XPRKPD) and X_XPRKPD != "-")
+        or (isnotempty(X_JBWHIR) and X_JBWHIR != "-"),
+    XHeaderSignals = strcat(
+        iff(isempty(X_C) or X_C == "-", "", strcat("X-C=", X_C, " ")),
+        iff(isempty(X_NT) or X_NT == "-", "", strcat("X-NT=", X_NT, " ")),
+        iff(isempty(X_NemesIIS) or X_NemesIIS == "-", "", strcat("X-NemesIIS=", X_NemesIIS, " ")),
+        iff(isempty(X_BEEWOS) or X_BEEWOS == "-", "", strcat("X-BEEWOS=", X_BEEWOS, " ")),
+        iff(isempty(X_XPRKPD) or X_XPRKPD == "-", "", strcat("X-XPRKPD=", X_XPRKPD, " ")),
+        iff(isempty(X_JBWHIR) or X_JBWHIR == "-", "", strcat("X-JBWHIR=", X_JBWHIR)))
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
     or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
-    or RansomwareBeacon or VtiWebshell or isnotempty(XCmd) or isnotempty(XAtouxl)
-    or XTraceId == "8620796c23fe3517f5235d17db347aff"
+    or RansomwareBeacon or VtiWebshell or ClientWebServicProbe or AspzProbe
+    or isnotempty(XCmd) or isnotempty(XAtouxl) or isnotempty(XTraceId)
+    or HasReportedCustomHeader
 | extend HuntReason = case(
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     RansomwareBeacon, "Huntress ransomware beacon request; correlate destination 198.211.104.54",
     VtiWebshell, "Huntress _vti_<6hex>.aspx webshell pattern in ASP.NET-sensitive directory; legitimate similarly named files are possible",
+    ClientWebServicProbe, "Field Effect observed misspelled /ClientWebServic/ path; scan lead, not proof of exploitation",
+    AspzProbe, "Field Effect observed .aspz extension pre-exploitation probe; custom extensions may be legitimate",
     XTraceId == "8620796c23fe3517f5235d17db347aff", "X-Trace-Id observed in blocked IIS2Bleed-related requests; custom header telemetry required and authorized testing can match",
+    HasReportedCustomHeader, "Reported custom HTTP header; custom-field logging required and header alone is not proof",
     isnotempty(XCmd), "X-Cmd request header; custom IIS/WAF/proxy logging required, value alone is not proof",
     isnotempty(XAtouxl), "X-ATOUXL request header; reported with ransomware distribution, custom header logging required",
     ExploitClient, "Reported exploit-client User-Agent; authorized testing can match",
@@ -39,5 +65,5 @@ W3CIISLog
     WinSxS, "WinSxS path pivot only",
     "Cookieless-session rewrite shape; probing or partial chain")
 | project TimeGenerated, Computer, cIP, csMethod, csUriStem, csUriQuery, csHost,
-    scStatus, csUserAgent, XTraceId, HuntReason
+    scStatus, csUserAgent, XTraceId, XHeaderSignals, HuntReason
 | order by TimeGenerated asc

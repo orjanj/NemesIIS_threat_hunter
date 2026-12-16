@@ -1,0 +1,32 @@
+// Defender XDR pivots for the reported PHOENIX ASP.NET-cache persistence/XMRig chain.
+// Findings are independent leads; correlate timestamps, process ancestry, DLL provenance and known-good baselines.
+let Since = datetime(2026-12-08T00:00:00Z);
+let CacheWorker = DeviceProcessEvents
+    | where Timestamp between (Since .. now())
+    | where FileName =~ "iisexpress_worker.exe"
+        and FolderPath contains @"\ASPNET_Cache\"
+    | project Timestamp, DeviceName, Finding = "ASPNET_Cache worker process",
+        Evidence = strcat(FolderPath, @"\", FileName, " ", ProcessCommandLine), ReportId;
+let StartupRegistration = DeviceFileEvents
+    | where Timestamp between (Since .. now())
+    | where FileName =~ "preStartInitList.web"
+        and (FolderPath contains "Temporary ASP.NET Files"
+            or FolderPath contains @"\ASPNET_Cache")
+    | project Timestamp, DeviceName, Finding = "ASP.NET startup registration file",
+        Evidence = strcat(FolderPath, @"\", FileName, " Action=", ActionType), ReportId;
+let McbuilderLoad = DeviceImageLoadEvents
+    | where Timestamp between (Since .. now())
+    | where InitiatingProcessFileName =~ "mcbuilder.exe"
+        and FileName =~ "mrmcoreR.dll"
+    | project Timestamp, DeviceName, Finding = "Reported mcbuilder.exe DLL load",
+        Evidence = strcat(InitiatingProcessFolderPath, @"\", InitiatingProcessFileName,
+            " loaded ", FolderPath, @"\", FileName), ReportId;
+let WorkerNetwork = DeviceNetworkEvents
+    | where Timestamp between (Since .. now())
+    | where InitiatingProcessFileName =~ "iisexpress_worker.exe"
+        and InitiatingProcessFolderPath contains @"\ASPNET_Cache\"
+        and RemotePort in (80, 443, 3000)
+    | project Timestamp, DeviceName, Finding = "ASPNET_Cache worker network connection",
+        Evidence = strcat(RemoteIP, ":", RemotePort, " ", RemoteUrl), ReportId;
+union CacheWorker, StartupRegistration, McbuilderLoad, WorkerNetwork
+| order by Timestamp asc

@@ -83,7 +83,10 @@ function Get-NemesTextMatcher {
             'filename' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'filepath' { "(?<![a-z0-9_.\\-])$escaped(?![a-z0-9_.\\-])" }
             'extension' { "$escaped(?![a-z0-9_.-])" }
-            'marker' { $escaped }
+            'marker' {
+                if ($ioc.role -eq 'generic-completion-marker') { $null }
+                else { $escaped }
+            }
             'mutex' { "(?<![a-z0-9_\\])$escaped(?![a-z0-9_\\])" }
             'user_agent' { $escaped }
             'url' {
@@ -155,6 +158,36 @@ function Test-NemesRequest {
         $normalized -match '(?i)\.q7x(\?|$)') {
         'IIS-WEBSHELL-REQUEST'
     }
+    if ($normalized -match '(?i)/ClientWebServic(?:/|\?|$)') {
+        'IIS-CLIENTWEBSERVIC-PROBE'
+    }
+    if ($normalized -match '(?i)(^|[/\\])[^/?#]+\.aspz(?:[?#]|$)') {
+        'IIS-ASPZ-EXTENSION-PROBE'
+    }
+}
+
+function Test-NemesSentinelOneWebshellName {
+    param([AllowEmptyString()][string]$Name)
+    return $Name -match '(?i)^fm_[0-9a-f]+\.aspx$' -or
+        $Name -match '(?i)^Core_v[0-9]+\.aspx$'
+}
+
+function Test-NemesTaskEvent {
+    param([int]$EventId, [AllowEmptyString()][string]$TaskName, [AllowEmptyString()][string]$TaskContent)
+    return $EventId -in @(4698, 4702) -and
+        $TaskName -match '(?i)UpdateIntegrity' -and
+        $TaskContent -match '(?i)datacheck\.js'
+}
+
+function Test-NemesAccountEvent {
+    param([int]$EventId, [AllowEmptyString()][string]$TargetUserName, [AllowEmptyString()][string]$MemberName)
+    return ($EventId -eq 4720 -and $TargetUserName -ieq 'nmsadm') -or
+        ($EventId -eq 4732 -and $MemberName -match '(?i)(^|[\\,/])(?:CN=)?nmsadm(?:,|$)')
+}
+
+function Test-NemesFileContentMarker {
+    param([AllowEmptyString()][string]$Text)
+    return $Text -match '(?i)\bKH-END\b'
 }
 
 function Test-NemesProcess {
@@ -190,6 +223,9 @@ function Test-NemesProcess {
     }
     if ($name -ieq 'msbuild.exe' -and $CommandLine -match '(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b') {
         'RANSOMWARE-MSBUILD-DEVICEHEALTH'
+    }
+    if ($Image -match '(?i)[\\/]ASPNET_Cache[\\/]iisexpress_worker\.exe$') {
+        'PHOENIX-XMRIG-PROCESS'
     }
 }
 
@@ -331,9 +367,15 @@ function Read-NemesW3CLog {
             }
             foreach ($rule in @(Test-NemesRequest $request)) {
                 $requestRules.Add($rule)
+                $sourceId = switch ($rule) {
+                    'IIS-WEBSHELL-REQUEST' { 'socradar' }
+                    'IIS-CLIENTWEBSERVIC-PROBE' { 'field-effect' }
+                    'IIS-ASPZ-EXTENSION-PROBE' { 'field-effect' }
+                    default { 'huntress;esentire;elastic' }
+                }
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
-                    Evidence = $line; Indicator = ''; SourceId = $(if ($rule -eq 'IIS-WEBSHELL-REQUEST') { 'socradar' } else { 'huntress;esentire;elastic' })
+                    Evidence = $line; Indicator = ''; SourceId = $sourceId
                 }
             }
             foreach ($ioc in @(Find-NemesTextIndicator -Text (ConvertFrom-NemesUrlEncoding $line) -Indicators $Indicators)) {
@@ -392,6 +434,29 @@ function Read-NemesW3CLog {
                     Kind = 'Finding'; Rule = 'IIS-X-ATOUXL-REQUEST'; Line = $number
                     TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
                     Evidence = $line; Indicator = "X-ATOUXL=$xAtouxl"; SourceId = 'unit42'
+                }
+            }
+            foreach ($header in @(
+                    @{ Name = 'X-C'; SourceId = 'field-effect' },
+                    @{ Name = 'X-NT'; SourceId = 'field-effect' },
+                    @{ Name = 'X-NemesIIS'; SourceId = 'socradar' },
+                    @{ Name = 'X-BEEWOS'; SourceId = 'unit42' },
+                    @{ Name = 'X-XPRKPD'; SourceId = 'unit42' },
+                    @{ Name = 'X-JBWHIR'; SourceId = 'unit42' })) {
+                $headerFields = @("cs($($header.Name))", "sc($($header.Name))", "cs-$($header.Name)", "sc-$($header.Name)", $header.Name)
+                $headerValue = ''
+                foreach ($headerField in $headerFields) {
+                    if ($row.ContainsKey($headerField)) {
+                        $headerValue = $row[$headerField]
+                        break
+                    }
+                }
+                if ($headerValue -and $headerValue -ne '-') {
+                    [pscustomobject]@{
+                        Kind = 'Finding'; Rule = 'IIS-REPORTED-CUSTOM-HEADER'; Line = $number
+                        TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                        Evidence = $line; Indicator = "$($header.Name)=$headerValue"; SourceId = $header.SourceId
+                    }
                 }
             }
             # IIS2Bleed (CVE-2026-145705): a 404 on an 8.3 short name (e.g. WEB~1.CON) caches the file,
@@ -470,6 +535,10 @@ function Get-NemesFileRule {
             ($ioc.type -eq 'filepath' -and $File.FullName -ieq $ioc.value) -or
             ($ioc.type -eq 'extension' -and $File.Extension -ieq $ioc.value) -or
             ($ioc.type -eq 'filename_pattern' -and $File.Name -like $ioc.value)
+        if ($ioc.type -eq 'filename_pattern' -and $ioc.source_id -eq 'field-effect' -and
+            $ioc.value -in @('kh_of*', 'kh_ef*')) {
+            $matched = $matched -and $File.FullName -match '(?i)[\\/]Temp[\\/]'
+        }
         if ($ioc.type -eq 'directory_pattern') {
             $directory = Split-Path -Parent $File.FullName
             $matched = $directory -like $ioc.value -or $directory -like "$($ioc.value)\*"
@@ -508,6 +577,21 @@ function Get-NemesFileRule {
             Rule = 'FILE-FIELDEFFECT-WEBSHELL-PATTERN'
             Indicator = 'w<8hex>.aspx'
             SourceId = 'field-effect'
+        }
+    }
+    if ($WebRoot -and (Test-NemesSentinelOneWebshellName $File.Name)) {
+        [pscustomobject]@{
+            Rule = 'FILE-SENTINELONE-WEBSHELL-PATTERN'
+            Indicator = $File.Name
+            SourceId = 'sentinelone'
+        }
+    }
+    if ($File.Name -ieq 'preStartInitList.web' -and
+        $File.FullName -match '(?i)(Temporary ASP\.NET Files|ASPNET_Cache)[\\/]') {
+        [pscustomobject]@{
+            Rule = 'FILE-ASPNET-STARTUP-REGISTRATION'
+            Indicator = 'preStartInitList.web'
+            SourceId = 'unit42'
         }
     }
     if ($File.FullName -match '(?i)[\\/]Temporary ASP\.NET Files[\\/]' -and
@@ -577,6 +661,11 @@ function Get-NemesFormsAuthExposure {
 
 function Test-NemesImageLoad {
     param([string]$Image, [AllowEmptyString()][string]$ImageLoaded)
+    if (($Image -split '[/\\]')[-1] -ieq 'mcbuilder.exe' -and
+        ($ImageLoaded -split '[/\\]')[-1] -ieq 'mrmcoreR.dll') {
+        [pscustomobject]@{ Kind = 'ReportedDllLoad'; Assembly = 'mrmcoreR.dll' }
+        return
+    }
     if (($Image -split '[/\\]')[-1] -ine 'w3wp.exe') { return }
     if ($ImageLoaded -match '(?i)[\\/]Temporary ASP\.NET Files[\\/].*[\\/](App_Web_[^\\/]+?)(\.dll)?$') {
         [pscustomobject]@{ Kind = 'AppWeb'; Assembly = $Matches[1] }
@@ -608,6 +697,8 @@ function ConvertTo-NemesCsvSafeRecord {
 }
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
-    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange, ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
+    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
+    Test-NemesTaskEvent, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

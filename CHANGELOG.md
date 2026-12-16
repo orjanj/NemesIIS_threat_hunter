@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.4 - 2026-12-16
+
+- Added four new IPv4 indicators and eleven file/task/marker values from Field Effect, HoneyLabs, Huntress, Previdian and Unit 42; reused HoneyLabs IPs were deduplicated. Generic names and completion markers are explicitly correlation-only.
+- Added SentinelOne webshell-name, Field Effect TEMP-output/content, Huntress scheduled-task/DLL-load, and Unit 42 PHOENIX persistence/process/network hunting.
+- Added `nmsadm` account hunting, Sentinel request/header pivots and Defender XDR hunting for worm-related SMB/RDP/WinRM fan-out and IPdeny-followed web-port scanning. These rules are hunting leads, not production-tested alerts.
+- Documented that NCSC-NL's Autohunt worm and Previdian's PHP/NemesIIS mining worm are not established as one campaign; updated source access and confidence caveats.
+- The indicator register contains 839 unique values.
+
 ## 1.9.3 - 2026-12-15
 
 - Added two IIS2Bleed-related SHA-256 evidence-file correlations and the observed `X-Trace-Id` value; CVE attribution of the files is unconfirmed. Existing HoneyLabs IPs and exploit-client User-Agents were deduplicated.

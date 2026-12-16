@@ -52,10 +52,14 @@ ipv4,132.243.175.158,payload-host,reported-malicious,huntress-csv,FinalNimAgent.
 ipv4,129.226.91.205,reverse-shell,reported-malicious,huntress,Port 8081
 ipv4,38.102.85.181,payload-host,reported-malicious,huntress,Invoke-ConPtyShell
 ipv4,189.24.66.66,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,218.255.96.245,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed NemesIIS honeypot source; honeypot activity does not establish production compromise
 ipv4,45.67.86.85,exploit-source,correlation,honeylabs,HoneyLabs observed 505 honeypot sessions; last observed 2026-12-14 05:35 UTC; validate authorized scanning and timing
 ipv4,179.236.99.85,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
 ipv4,150.241.246.7,exploit-source,correlation,honeylabs,HoneyLabs observed 339 honeypot sessions; last observed 2026-12-14 17:42 UTC; validate authorized scanning and timing
 ipv4,95.135.181.100,exploit-source,correlation,honeylabs,HoneyLabs sensor-observed attack source; validate authorized scanning and timing
+ipv4,198.46.87.192,exploit-source,correlation,field-effect,Observed NemesIIS probing and command-execution attempts; correlate timing and authorized testing
+ipv4,162.243.23.150,exploit-source,correlation,field-effect,Observed NemesIIS probing; correlate timing and authorized testing
+ipv4,156.246.93.111,payload-host,reported-malicious,field-effect,install.ps1 distribution over TCP 80/8081; source reporting supports delivery infrastructure
 ipv4,45.39.198.18,payload-host,reported-malicious,huntress,install.ps1
 ipv4,134.255.225.217,payload-host,reported-malicious,huntress-csv,Port 8082; miner and configuration
 ipv4,180.71.194.241,payload-host,reported-malicious,huntress-csv,Ports 4999 and 5999
@@ -116,6 +120,13 @@ filename,iis2.exe,payload,correlation,field-effect,FinalNimAgent saved under ano
 filename,FinalNimAgent.exe,payload,correlation,huntress-csv,Correlate hash
 filename,WinComponent.lnk,persistence,correlation,field-effect,All-users startup shortcut
 filename,zz_probe.txt,write-probe,correlation,field-effect,May be deleted after use
+filename,run.bat,mining-worm-installer,correlation,previdian-mining-worm,Low-specificity batch filename observed in NemesIIS and PHP exploit attempts; not a standalone compromise indicator
+filename,datacheck.js,scheduled-task-payload,correlation,huntress,Reported with UpdateIntegrity task; possible Pikabot activity is unconfirmed
+filename,mrmcoreR.dll,dll-sideloading,correlation,huntress,Reported mcbuilder.exe DLL load; possible Pikabot activity is unconfirmed
+filename,iisexpress_worker.exe,miner,correlation,unit42,Reported XMRig masquerade under ASPNET_Cache; validate path and process behavior
+filename,preStartInitList.web,aspnet-persistence,correlation,unit42,ASP.NET startup registration list; correlate with unknown assemblies in compilation cache
+filename_pattern,kh_of*,temporary-output,correlation,field-effect,Observed Field Effect TEMP output prefix; generic temporary artifact; correlate IIS process ancestry
+filename_pattern,kh_ef*,temporary-output,correlation,field-effect,Observed Field Effect TEMP output prefix; generic temporary artifact; correlate IIS process ancestry
 filepath,C:\ProgramData\winsvc.exe,persistence,correlation,field-effect,Variant E
 filepath,C:\Users\Public\nvm.exe,dropper,correlation,bitdefender-csv,Disguised image download
 filepath,C:\Users\Public\AGHelper_x64.exe,payload,correlation,field-effect,Reported path
@@ -126,6 +137,7 @@ filepath,C:\ProgramData\b.bat,miner-script,correlation,bitdefender-csv,May be de
 task,WinComponent,persistence,correlation,field-effect,Logon task; name alone not proof
 task,WinUpdate,persistence,correlation,field-effect,Startup task; name alone not proof
 task,WinWatchdog,persistence,correlation,field-effect,Five minute task; may run as app pool
+task,UpdateIntegrity,persistence,correlation,huntress,Reported with datacheck.js; task name alone is not proof
 registry_value,WinComponent,persistence,correlation,field-effect,Run value name in HKLM or loaded user hives
 marker,NEMESIIS-RCE:,execution-check,correlation,huntress,May also originate from authorized testing
 marker,__NEMESIIS_DONE__,execution-check,correlation,esentire,Output marker
@@ -134,6 +146,9 @@ marker,NEMESIIS-CMD-BEGIN,execution-check,correlation,field-effect,Reported Soph
 marker,NEMESIIS-CMD-END,execution-check,correlation,field-effect,Reported Sophos marker
 marker,ARTEX-P5-,script-output,correlation,field-effect,Does not establish ARTEX attribution
 marker,ENDNMSS,script-output,correlation,field-effect,Output wrapper
+marker,KH-END,execution-check,correlation,field-effect,Content marker reported in kh_of/kh_ef TEMP artifacts; inspect only with file/process context
+marker,NEMESIIS-EOF-,execution-check,correlation,sentinelone,Completion-marker prefix; correlate with surrounding command and process telemetry
+marker,__EXIT__,generic-completion-marker,correlation,sentinelone,Low-specificity process completion marker; never treat as standalone proof of compromise
 ipv4,192.236.152.52,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
 ipv4,23.95.230.28,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
 ipv4,188.253.112.109,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
