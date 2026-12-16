@@ -383,9 +383,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     'x' | Set-Content $khFile
     $khIoc = @($iocs | Where-Object { $_.type -eq 'filename_pattern' -and $_.value -eq 'kh_of*' })
     Assert-True (@(Get-NemesFileRule (Get-Item $khFile) $false $since $khIoc).Rule -contains 'FILE-REPORTED-NAME') 'Field Effect kh_of prefix only matches TEMP artifacts'
-    $khOutside = Join-Path $temporary 'kh_of1234.tmp'
-    'x' | Set-Content $khOutside
-    Assert-True (@(Get-NemesFileRule (Get-Item $khOutside) $false $since $khIoc).Count -eq 0) 'Field Effect kh_of prefix is TEMP-scoped'
+    $khOutside = [System.IO.FileInfo]::new((Join-Path $root 'tests\kh_of1234.tmp'))
+    Assert-True (@(Get-NemesFileRule $khOutside $false $since $khIoc).Count -eq 0) 'Field Effect kh_of prefix is TEMP-scoped'
     $markerFile = Join-Path $temporary 'KB123456.tmp'
     '' | Set-Content $markerFile
     Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Reported temporary output filename'
