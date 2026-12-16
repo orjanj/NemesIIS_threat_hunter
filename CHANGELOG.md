@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.4 - 2026-12-16
+
+- Added four new IPv4 indicators and eleven file/task/marker values from Field Effect, HoneyLabs, Huntress, Previdian and Unit 42; reused HoneyLabs IPs were deduplicated. Generic names and completion markers are explicitly correlation-only.
+- Added SentinelOne webshell-name, Field Effect TEMP-output/content, Huntress scheduled-task/DLL-load, and Unit 42 PHOENIX persistence/process/network hunting.
+- Added `nmsadm` account hunting, Sentinel request/header pivots and Defender XDR hunting for worm-related SMB/RDP/WinRM fan-out and IPdeny-followed web-port scanning. These rules are hunting leads, not production-tested alerts.
+- Documented that NCSC-NL's Autohunt worm and Previdian's PHP/NemesIIS mining worm are not established as one campaign; updated source access and confidence caveats.
+- The indicator register contains 839 unique values.
+
+## 1.9.3 - 2026-12-15
+
+- Added two IIS2Bleed-related SHA-256 evidence-file correlations and the observed `X-Trace-Id` value; CVE attribution of the files is unconfirmed. Existing HoneyLabs IPs and exploit-client User-Agents were deduplicated.
+- Added the six confirmed `Exploit:Script/IISNemes.*` Defender variants and documented the updated CVE-2026-105519 patch/build guidance, including Azure App Service and IIS Express scope.
+- Added Sentinel hunting pivots for the reported CVE-2026-105519 request shapes, IIS worker crashes, and the hypothesized Chisel-to-internal-service behavior. These rules require environment-specific validation.
+- The indicator register contains 824 unique values.
+
 ## 1.9.2 - 2026-12-14
 
 - Added historical detection for Defender Operational 5007 changes whose `New Value` adds the exact reported `C:\ProgramData\netsvc` path exclusion. The active exclusion check remains separate, and authorized policy is explicitly a false-positive case.
@@ -10,8 +25,6 @@
 - Added Field Effect's observed `\inetpub\wwwroot\w<8hex>.aspx` webshell pattern to local file and Sysmon 11 hunting.
 - Added Unit 42's `X-ATOUXL` custom request-header pivot where W3C/WAF/proxy telemetry retains the field. Standard IIS W3C logging does not contain arbitrary headers.
 - Added Microsoft's `Behavior:Win32/SuspSharePointInstance.G` and `Behavior:Win32/SharePointLoadShell.G` as non-CVE-specific Defender behavior detections, plus four broad Defender XDR IIS alert titles in a separate hunting query.
-- Added historical detection for Defender Operational 5007 changes whose `New Value` adds the exact reported `C:\ProgramData\netsvc` path exclusion. The active exclusion check remains separate, and authorized policy is explicitly a false-positive case.
-- Documented Rapid7 Content Update `1900184066` as an authenticated, OS- and .NET-specific `mscorlib.dll` file-version assessment that does not confirm IIS, ASP.NET activation or runtime compilation. The existing Huntress mining-pool domain and exclusion path were deduplicated.
 - No new IP, domain, URL or hash values were identified; the register remains at 821 indicators.
 
 ## 1.8 - 2026-12-13

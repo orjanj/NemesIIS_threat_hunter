@@ -1,0 +1,44 @@
+// Defender XDR egress hunts based on NCSC-NL and Field Effect worm observations.
+// Returns per-device/10-minute destination counts for analyst triage; intentionally has no fixed alert threshold.
+let Since = datetime(2026-12-08T00:00:00Z);
+let IisServiceScanning = DeviceNetworkEvents
+    | where Timestamp between (Since .. now())
+    | where ActionType in ("ConnectionSuccess", "ConnectionFailed") and Protocol =~ "Tcp"
+    | where RemotePort in (445, 3389, 5985, 5986)
+    | where InitiatingProcessFileName =~ "w3wp.exe"
+        or InitiatingProcessParentFileName =~ "w3wp.exe"
+    | summarize UniqueRemoteIPs = dcount(RemoteIP),
+        SampleRemoteIPs = make_set(RemoteIP, 25),
+        FirstSeen = min(Timestamp),
+        LastSeen = max(Timestamp)
+        by DeviceName, Window = bin(Timestamp, 10m), InitiatingProcessFileName,
+            InitiatingProcessCommandLine, RemotePort
+    | extend HuntReason = "IIS worker or direct child made SMB/RDP/WinRM connections; prioritize broad destination fan-out";
+let IPdenyLookups = DeviceNetworkEvents
+    | where Timestamp between (Since .. now())
+    | extend Host = tolower(tostring(parse_url(
+        iff(RemoteUrl startswith "http", RemoteUrl, strcat("https://", RemoteUrl))).Host))
+    | where Host == "ipdeny.com" or Host endswith ".ipdeny.com"
+    | project DeviceId, LookupTime = Timestamp;
+let IPdenyFollowOnScanning = DeviceNetworkEvents
+    | where Timestamp between (Since .. now())
+    | where ActionType in ("ConnectionSuccess", "ConnectionFailed") and Protocol =~ "Tcp"
+    | where RemotePort in (80, 443)
+    | join kind=inner IPdenyLookups on DeviceId
+    | where Timestamp between (LookupTime .. LookupTime + 1h)
+    | summarize UniqueRemoteIPs = dcount(RemoteIP),
+        SampleRemoteIPs = make_set(RemoteIP, 25),
+        FirstSeen = min(Timestamp),
+        LastSeen = max(Timestamp)
+        by DeviceName, LookupTime, Window = bin(Timestamp, 10m),
+            InitiatingProcessFileName, InitiatingProcessCommandLine
+    | extend HuntReason = "Outbound web-port fan-out followed an IPdeny lookup within one hour; legitimate geolocation use can match";
+union
+    (IisServiceScanning
+        | project DeviceName, Window, FirstSeen, LastSeen, InitiatingProcessFileName,
+            InitiatingProcessCommandLine, RemotePort, UniqueRemoteIPs, SampleRemoteIPs, HuntReason),
+    (IPdenyFollowOnScanning
+        | extend RemotePort = int(null)
+        | project DeviceName, Window, FirstSeen, LastSeen, InitiatingProcessFileName,
+            InitiatingProcessCommandLine, RemotePort, UniqueRemoteIPs, SampleRemoteIPs, HuntReason)
+| order by UniqueRemoteIPs desc, FirstSeen asc

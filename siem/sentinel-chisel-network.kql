@@ -1,0 +1,11 @@
+// Sentinel / Defender network events. Hypothesis from SentinelOne's reported Chisel TTP.
+// Validate the schema and internal address scope; authorized tunneling can match.
+let Since = datetime(2026-12-08T00:00:00Z);
+DeviceNetworkEvents
+| where Timestamp between (Since .. now())
+| where InitiatingProcessFileName =~ "chisel.exe"
+    and RemotePort in (389, 636, 88, 3268, 3269, 445)
+    and ipv4_is_private(RemoteIP)
+| project Timestamp, DeviceName, InitiatingProcessFileName,
+    InitiatingProcessCommandLine, LocalIP, LocalPort, RemoteIP, RemotePort, RemoteUrl, ReportId
+| order by Timestamp asc

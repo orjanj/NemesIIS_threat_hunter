@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-14**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-16**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -46,6 +46,30 @@ Four behavior pivots are covered:
 - Huntress's `td-pool-01.f1push-eino.workers.dev` `/pool` mining destination and `C:\ProgramData\netsvc` exclusion attempt were already present. The local hunter and Sentinel now detect Defender Operational event 5007 only when `New Value` contains `Exclusions\Paths` and the exact reported directory. Current exclusion state is still checked separately; authorized policy can match both controls.
 
 ARTEX, `w3wp.exe -> MSBuild.exe`, repeated `vbc.exe`/`App_Web_*` compilation correlation, `AutoGenKeys`, TDGate, FinalNimAgent, Mallox and `.sorry` were already represented and are not duplicated.
+
+## Findings reviewed 2026-12-15
+
+HoneyLabs' updated counts did not add indicators: `150.241.246.7` (339 honeypot sessions; last observed 2026-12-14 17:42 UTC) and `45.67.86.85` (505 sessions; last observed 05:35 UTC) were already registered as correlation leads. The `nemesiis-go` and `nemesiis-cve-2026-142748-poc` User-Agents were also already registered and are covered by the IIS W3C SIEM query. Honeypot activity is not evidence of production compromise; authorized testing can produce these User-Agents.
+
+Ben Young's IIS2Bleed-related report adds two SHA-256 values for `s.aspx` and `vnrr0x.aspx`, plus the `X-Trace-Id` value `8620796c23fe3517f5235d17db347aff`. The hashes identify reported evidence samples and are recorded as correlation only: CVE-specific attribution and malware status are unconfirmed. The header value appeared in blocked attempts; hunt it only in retained WAF/proxy/custom-header telemetry, since standard IIS W3C logging does not store arbitrary headers. A match can result from authorized testing.
+
+Microsoft's six `Exploit:Script/IISNemes.*` variants (`A!gen`, `A!exchg`, `A!sp`, `BB`, `BC`, `BD`) are now mapped to NemesIIS Defender events. The independent CVE-2026-105519 patch update records Canadian corrected minimum Windows Server builds (2016 `14393.9784`, 2019 `17763.9625`, 2022 `20348.6019`, 2025 `26100.34034`), the Azure App Service Windows platform update on December 11 (application restart required), and the need to inventory affected Visual Studio/IIS Express installations. These details do not alter the separate Windows and .NET update requirements.
+
+SentinelOne's December 14 update says campaign-specific detections require Agent LSU and automatic blocking requires Protect mode. It confirms Chisel tunneling and internal LDAP, Kerberos, Global Catalog and SMB discovery. The `chisel.exe` plus destination-port query is an inferred hunt, not a vendor detection or confirmed NemesIIS-specific rule; authorized tunneling can match. Huntress's `findstr.exe` searches for AWS credentials, `machineKey` and database secrets in web roots informed a process pivot; authorized secret audits can match. Microsoft-reported IIS process failures should be correlated with suspicious requests and WAS 5011, since ordinary worker crashes are common. CERT-In's IIS2Bleed probing and Weaxor reporting are retained as campaign context only; successful exploitation and CVE-specific ransomware attribution are not established. Microsoft's observed ARTEX use remains a TTP, not a new IoC.
+
+## Findings reviewed 2026-12-16
+
+The register adds four new IPv4 values from updated honeypot and campaign reporting: `198.46.87.192`, `162.243.23.150` and `218.255.96.245` are **correlation** leads for observed probes/attempts, while `156.246.93.111` is a reported `install.ps1` delivery host. `189.24.66.66` and `179.236.99.85` were already present and were not duplicated. HoneyLabs observations represent honeypot activity, not production compromise or reliable attacker identity.
+
+Additional file/task/marker values are recorded with their source-specific context:
+
+- `run.bat`, `datacheck.js`, `mrmcoreR.dll`, `preStartInitList.web`, `iisexpress_worker.exe`, and the `UpdateIntegrity` task are **correlation** artifacts. The possible Pikabot attribution for the task/DLL activity is unconfirmed; `run.bat` is low specificity.
+- `kh_of*` and `kh_ef*` are reported temporary-output prefixes, not standalone indicators. The local hunter limits them to TEMP paths and inspects `KH-END` only in matching files up to 1 MiB. `NEMESIIS-EOF-` is a reported completion-marker prefix; `__EXIT__` is low specificity, is excluded from automatic text findings and must never be treated as standalone compromise evidence. SentinelOne's direct page returned HTTP 429; its newly supplied details remain unverified here.
+- Unit 42's PHOENIX account describes ASP.NET compilation-cache startup persistence through `preStartInitList.web`, a camouflaged `ASPNET_Cache\iisexpress_worker.exe`, and XMRig behavior. The process/file/network and DLL-load pivots are correlation leads; verify file provenance, process lineage and normal application behavior.
+
+The local request hunter and SIEM queries add `/ClientWebServic/` and `.aspz` scan pivots; Defender XDR hunting covers SMB/RDP/WinRM fan-out and IPdeny connections followed by web-port scanning. DNS-only IPdeny lookups require separately ingested DNS telemetry. These behaviors are hunting guidance, not production-tested alert rules. IPdeny is legitimate, and broad outbound connections can be authorized administration or scanning. The NCSC-NL `NemesIIS Autohunt` worm and Previdian's PHP/NemesIIS Monero-mining worm remain separate reports; available evidence does not establish that they are the same campaign.
+
+Unit 42-reported custom headers (`X-BEEWOS`, `X-XPRKPD`, `X-JBWHIR`) and Field Effect headers (`X-C`, `X-NT`) are searchable only when custom W3C/WAF/proxy fields preserve them. Standard IIS W3C logging does not retain arbitrary headers. A supplied Health-ISAC PDF could not be text-extracted during review, so no additional claims from that document are treated as verified here.
 
 ## HoneyLabs and detection coverage added 2026-12-13
 
@@ -257,7 +281,7 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 ## Curation decisions and limitations
 
 - **No template campaign indicators were copied.** Only source domains and the general defensive workflow informed research.
-- **No separate IIS2Bleed indicators.** Some sources discuss both vulnerabilities, but this register does not merge them.
+- **No IIS2Bleed exploit-source or infrastructure set is merged into NemesIIS.** The two Ben Young SHA-256 values are retained as correlation-only evidence-file identities with CVE-specific attribution explicitly unconfirmed.
 - **No guessed repairs:** Rapid7's malformed `38.91.107.[.]112` is not normalized by deleting the extra dot. The valid `38.91.107.112` row is independently sourced to eSentire.
 - Rapid7 lists `67.220.7.79`; eSentire lists `67.220.72.79`. Both literal values are preserved separately with source context; neither is silently substituted. Coralogix's independent list also contains `67.220.72.79`, which supports eSentire's value, but `67.220.7.79` is retained because it is still printed by Rapid7.
 - Generic proof-of-execution strings such as `NEMESIIS` and `RCE:` are not added as standalone markers; the more specific campaign markers already in the register cover them with fewer false positives.
@@ -273,7 +297,7 @@ The CSV includes SHA-256 pivots for the Wmdrb stager, Mallox-detected sample, TD
 
 ## Source review
 
-All ten supplied source URLs are recorded in [sources.json](./indicators/sources.json), including retrieval limitations. N-able returned HTTP 403. MSRC returned only its JavaScript shell; Microsoft's readable .NET update notes independently confirmed the CVE and update matrix.
+Supplied source URLs are recorded in [sources.json](./indicators/sources.json), including retrieval limitations. N-able returned HTTP 403. MSRC returned only its JavaScript shell; Microsoft's readable .NET update notes independently confirmed the CVE and update matrix.
 
 Additional reporting located using domains represented in the reference template:
 

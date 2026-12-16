@@ -319,7 +319,8 @@ function Read-EventSource {
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
                         $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD')) { 'High' } else { 'Warning' }
-                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId 'unit42;huntress;rapid7;field-effect'
+                        $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' } else { 'unit42;huntress;rapid7;field-effect' }
+                        Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId $sourceId
                     }
                     Find-TextIoc "$image $command" $location $time
                 }
@@ -344,6 +345,9 @@ function Read-EventSource {
                         if (-not $script:AppWebLoads.ContainsKey($key)) { $script:AppWebLoads[$key] = [System.Collections.Generic.List[string]]::new() }
                         $script:AppWebLoads[$key].Add("$time $location")
                     }
+                    elseif ($load -and $load.Kind -eq 'ReportedDllLoad') {
+                        Add-Finding 'POSSIBLE-MCBUILDER-DLL-SIDELOAD' $location "Image=$($data['Image']) ImageLoaded=$loaded; reported sample, validate DLL signature and provenance" -TimeUtc $time -SourceId 'huntress'
+                    }
                     elseif ($load) {
                         Add-Finding 'IIS-STAGING-MODULE-LOAD' $location "Image=$($data['Image']) ImageLoaded=$loaded Signed=$($data['Signed']) Signature=$($data['Signature']) Hashes=$($data['Hashes'])" -TimeUtc $time -SourceId 'elastic-posthunt'
                     }
@@ -352,8 +356,30 @@ function Read-EventSource {
                 else {
                     $text = ($data.Values | ForEach-Object { [string]$_ }) -join ' '
                     Find-TextIoc $text $location $time
+                    if ($event.Id -eq 3 -and ([string]$data['Image']) -match '(?i)[\\/]ASPNET_Cache[\\/]iisexpress_worker\.exe$' -and
+                        [string]$data['DestinationPort'] -in @('80', '443', '3000')) {
+                        Add-Finding 'PHOENIX-XMRIG-NETWORK' $location "Image=$($data['Image']) DestinationIp=$($data['DestinationIp']) DestinationPort=$($data['DestinationPort']); validate process and destination" -TimeUtc $time -SourceId 'unit42'
+                    }
                     if ($event.Id -eq 11 -and (Test-NemesFieldEffectWebshellPath ([string]$data['TargetFilename']))) {
                         Add-Finding 'SYSMON-FIELDEFFECT-WEBSHELL' $location "TargetFilename=$($data['TargetFilename'])" -TimeUtc $time -SourceId 'field-effect'
+                    }
+                    if ($event.Id -eq 11 -and (Test-NemesSentinelOneWebshellName ([System.IO.Path]::GetFileName([string]$data['TargetFilename'])))) {
+                        Add-Finding 'SYSMON-SENTINELONE-WEBSHELL' $location "TargetFilename=$($data['TargetFilename']); validate application ownership" -TimeUtc $time -SourceId 'sentinelone'
+                    }
+                    if ($event.Id -eq 11 -and [string]$data['TargetFilename'] -match '(?i)[\\/]Temp[\\/]kh_(of|ef)[^\\/]*$') {
+                        Add-Finding 'SYSMON-FIELDEFFECT-TEMP-OUTPUT' $location "TargetFilename=$($data['TargetFilename']); correlate with IIS process ancestry" -TimeUtc $time -SourceId 'field-effect'
+                    }
+                    if ($event.Id -eq 11 -and
+                        [string]$data['TargetFilename'] -match '(?i)(Temporary ASP\.NET Files|ASPNET_Cache)[\\/]' -and
+                        [System.IO.Path]::GetFileName([string]$data['TargetFilename']) -ieq 'preStartInitList.web') {
+                        Add-Finding 'ASPNET-STARTUP-REGISTRATION-CHANGE' $location "TargetFilename=$($data['TargetFilename']); correlate registered and loaded assemblies" -TimeUtc $time -SourceId 'unit42'
+                    }
+                    $taskContent = if ($event.Id -eq 4702) { [string]$data['TaskContentNew'] } else { [string]$data['TaskContent'] }
+                    if ($event.Id -in @(4698, 4702) -and (Test-NemesTaskEvent $event.Id ([string]$data['TaskName']) $taskContent)) {
+                        Add-Finding 'TASK-UPDATEINTEGRITY-DATACHECK' $location "TaskName=$($data['TaskName']) TaskContent references datacheck.js; possible Pikabot activity is unconfirmed" -TimeUtc $time -SourceId 'huntress'
+                    }
+                    if ($event.Id -in @(4720, 4732) -and (Test-NemesAccountEvent $event.Id ([string]$data['TargetUserName']) ([string]$data['MemberName']))) {
+                        Add-Finding 'ACCOUNT-NMSADM' $location "TargetUserName=$($data['TargetUserName']) MemberName=$($data['MemberName']); verify group membership and authorized accounts" -TimeUtc $time -SourceId 'unit42'
                     }
                     if ($LogName -eq 'Microsoft-Windows-Windows Defender/Operational' -and $event.Id -in @(1116, 1117)) {
                         $detection = Test-NemesDefenderDetection ([string]$data['Threat Name']) ([string]$data['Threat ID'])
@@ -472,13 +498,16 @@ Invoke-Section 'Current processes and TCP connections' {
     }
 }
 
-Invoke-Section 'Security process file and task events' { Read-EventSource 'Security' @(4688, 4663, 4698, 4699) }
+Invoke-Section 'Security process file and task events' { Read-EventSource 'Security' @(4688, 4663, 4698, 4699, 4702, 4720, 4732) }
 Invoke-Section 'Sysmon process network file and DNS events' { Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(1, 3, 11, 22) }
 # Image loads are high-volume, so they get their own section and event cap.
 Invoke-Section 'Sysmon image loads by IIS workers' {
     Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(7) -OnlyImages @(
         (Join-Path $env:windir 'System32\inetsrv\w3wp.exe'),
         (Join-Path $env:windir 'SysWOW64\inetsrv\w3wp.exe'))
+    Read-EventSource 'Microsoft-Windows-Sysmon/Operational' @(7) -OnlyImages @(
+        (Join-Path $env:windir 'Microsoft.NET\Framework\v4.0.30319\mcbuilder.exe'),
+        (Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\mcbuilder.exe'))
 }
 Invoke-Section 'PowerShell script blocks' { Read-EventSource 'Microsoft-Windows-PowerShell/Operational' @(4104) }
 Invoke-Section 'PowerShell Core script blocks' { Read-EventSource 'PowerShellCore/Operational' @(4104) }
@@ -565,6 +594,23 @@ Invoke-Section 'File artifacts and optional SHA-256' {
                         $forms = Get-NemesFormsAuthExposure $configText
                         if ($forms.Forms) { $formsAuthConfigs.Add($file.FullName) }
                         if ($forms.DenyAnonymous) { $anonymousDenyConfigs.Add($file.FullName) }
+                    }
+                    catch { Add-Gap $file.FullName $_.Exception.Message }
+                }
+            }
+            if ($file.Name -match '(?i)^kh_(of|ef)' -and $file.FullName -match '(?i)[\\/]Temp[\\/]') {
+                if ($file.Length -gt 1MB) {
+                    Add-Gap $file.FullName 'Field Effect TEMP output over 1 MiB; KH-END content marker not inspected.'
+                }
+                else {
+                    try {
+                        $stream = [System.IO.File]::Open($file.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+                            [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
+                        try { $content = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::UTF8).ReadToEnd() }
+                        finally { $stream.Dispose() }
+                        if (Test-NemesFileContentMarker $content) {
+                            Add-Finding 'FILE-KH-END-MARKER' $file.FullName 'KH-END found in a reported kh_of/kh_ef TEMP artifact; correlate with IIS process ancestry' -TimeUtc $file.LastWriteTimeUtc.ToString('o') -SourceId 'field-effect'
+                        }
                     }
                     catch { Add-Gap $file.FullName $_.Exception.Message }
                 }
@@ -677,8 +723,8 @@ Invoke-Section 'Scheduled tasks' {
                 if ($property -and $property.Value) { "$name=$($property.Value)" }
             }
         }) -join '; '
-        if ($task.TaskName -in @($indicators | Where-Object type -eq 'task' | ForEach-Object value)) {
-            Add-Finding 'TASK-REPORTED-NAME' "$($task.TaskPath)$($task.TaskName)" $actions -SourceId 'field-effect'
+        foreach ($ioc in @($indicators | Where-Object { $_.type -eq 'task' -and $_.value -eq $task.TaskName })) {
+            Add-Finding 'TASK-REPORTED-NAME' "$($task.TaskPath)$($task.TaskName)" $actions -SourceId $ioc.source_id
         }
         if ($task.TaskPath -match '(?i)^\\Microsoft\\Windows\\DeviceHealth\\') {
             Add-Finding 'TASK-DEVICEHEALTH-RANSOMWARE' "$($task.TaskPath)$($task.TaskName)" $actions -Severity 'High' -SourceId 'huntress'
@@ -745,6 +791,9 @@ Invoke-Section 'Local accounts' {
         if ($user.Name -match '^(?i:svc32|svc_iis[0-9a-f]{6})$') {
             Add-Finding 'ACCOUNT-REPORTED-NAME' "Local user $($user.Name)" "Enabled=$($user.Enabled) LastLogon=$($user.LastLogon) PasswordLastSet=$($user.PasswordLastSet) SID=$($user.SID)" -SourceId 'acronis'
         }
+        if ($user.Name -ieq 'nmsadm') {
+            Add-Finding 'ACCOUNT-REPORTED-NAME' "Local user $($user.Name)" "Enabled=$($user.Enabled) LastLogon=$($user.LastLogon) PasswordLastSet=$($user.PasswordLastSet) SID=$($user.SID)" -SourceId 'unit42'
+        }
     }
     Add-Gap 'Local accounts' 'Only reported account names checked; Administrators group membership and domain accounts are not reviewed.'
 }
@@ -764,7 +813,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.9'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.9.4'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

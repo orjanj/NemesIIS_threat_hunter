@@ -1,0 +1,13 @@
+// Defender XDR DeviceEvents IIS worker crash/error leads.
+// Correlate by device, time and process with suspicious IIS/WAF requests and WAS 5011 events.
+// Ordinary IIS failures and unrelated request traffic can match.
+let Since = datetime(2026-12-08T00:00:00Z);
+DeviceEvents
+| where Timestamp between (Since .. now())
+| where ActionType contains "Crash"
+    or ActionType contains "Fault"
+    or ActionType contains "Error"
+| where FileName =~ "w3wp.exe" or InitiatingProcessFileName =~ "w3wp.exe"
+| project Timestamp, DeviceName, ActionType, FileName, FolderPath, ProcessId,
+    InitiatingProcessFileName, InitiatingProcessId, AdditionalFields, ReportId
+| order by Timestamp asc

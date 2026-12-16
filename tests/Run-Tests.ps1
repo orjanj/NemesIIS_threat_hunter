@@ -67,6 +67,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesRequest '/Windows/WinSxS/component/default.aspx') -contains 'IIS-REQUEST-PIVOT') 'WinSxS target is only a pivot'
     Assert-True (@(Test-NemesRequest '/default.aspx?search=hello').Count -eq 0) 'Ordinary page is not suspicious'
     Assert-True (@(Test-NemesRequest '/images/.../test.png').Count -eq 0) 'Traversal alone is not enough'
+    Assert-True (@(Test-NemesRequest '/ClientWebServic/') -contains 'IIS-CLIENTWEBSERVIC-PROBE') 'Field Effect misspelled ClientWebServic path'
+    Assert-True (@(Test-NemesRequest '/folder/test.aspz') -contains 'IIS-ASPZ-EXTENSION-PROBE') 'Field Effect aspz pre-exploitation probe'
     $ls = [string][char]0x2028; $rq = [string][char]0x201D
     $evilRecord = '<?xml version="1.0" encoding="utf-8"?><preserve resultType="3" virtualPath="/(X(A))/:' + $rq + ',1)' + $ls +
         '#If P=0' + $ls + 'Shared Sub New' + $ls + 'HttpContext.Current.Response.Write(Environment.MachineName)/.../Windows/WinSxS/c/default.aspx" hash="1" assembly="App_Web_default.aspx.1d048950.bdd2djhb" />'
@@ -90,6 +92,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesRequest '/a/System.Reflection.Assembly.LoadFile(p)/.../.../b.aspx') -contains 'IIS-REQUEST-INJECTION') 'Reflective loader is VB-code evidence on its own with traversal'
     $load = Test-NemesImageLoad 'C:\Windows\System32\inetsrv\w3wp.exe' 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\Temporary ASP.NET Files\root\1a\2b\App_Web_default.aspx.1d048950.bdd2djhb.dll'
     Assert-True ($load.Kind -eq 'AppWeb' -and $load.Assembly -eq 'App_Web_default.aspx.1d048950.bdd2djhb') 'Sysmon 7 App_Web load extracts assembly name'
+    $mcbuilderLoad = Test-NemesImageLoad 'C:\Windows\Microsoft.NET\Framework\v4.0.30319\mcbuilder.exe' 'C:\ProgramData\mrmcoreR.dll'
+    Assert-True ($mcbuilderLoad.Kind -eq 'ReportedDllLoad') 'Huntress mcbuilder.exe/mrmcoreR.dll load'
+    Assert-True ($null -eq (Test-NemesImageLoad 'C:\Windows\System32\notepad.exe' 'C:\ProgramData\mrmcoreR.dll')) 'Unrelated process DLL load is not classified'
     Assert-True ((Test-NemesImageLoad 'w3wp.exe' 'C:\Users\Public\Music\sspicli.dll').Kind -eq 'StagingDirectory') 'Sysmon 7 module from Public profile'
     Assert-True ((Test-NemesImageLoad 'w3wp.exe' 'C:\Windows\Temp\x.dll').Kind -eq 'StagingDirectory') 'Sysmon 7 module from Windows Temp'
     Assert-True ($null -eq (Test-NemesImageLoad 'w3wp.exe' 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18\MpOav.dll')) 'Defender module from ProgramData\Microsoft is not flagged'
@@ -136,6 +141,23 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i /c:"AWS_ACCESS_KEY_ID" /c:"AWS_SECRET_ACCESS_KEY" C:\inetpub\wwwroot\*') -contains 'PROCESS-CLOUD-CREDENTIAL-DISCOVERY') 'Huntress AWS credential-variable search'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY C:\temp\notes.txt').Count -eq 0) 'AWS search without IIS webroot is not the campaign rule'
+    Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i connectionStrings C:\inetpub\wwwroot\*') -contains 'PROCESS-WEBROOT-SECRET-DISCOVERY') 'Huntress database-secret search under IIS ancestry'
+    Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr password C:\temp\notes.txt').Count -eq 0) 'Generic password search outside IIS is not the campaign rule'
+    Assert-True (@(Test-NemesProcess 'C:\ProgramData\ASPNET_Cache\iisexpress_worker.exe' 'services.exe' '') -contains 'PHOENIX-XMRIG-PROCESS') 'PHOENIX worker process path'
+    Assert-True (Test-NemesTaskEvent 4698 '\UpdateIntegrity' '<Command>datacheck.js</Command>') 'Huntress UpdateIntegrity task creation'
+    Assert-True (Test-NemesTaskEvent 4702 '\UpdateIntegrity' '<Command>datacheck.js</Command>') 'Huntress UpdateIntegrity task update'
+    Assert-True (-not (Test-NemesTaskEvent 4698 '\UpdateIntegrity' '<Command>other.js</Command>')) 'UpdateIntegrity task needs datacheck.js'
+    Assert-True (-not (Test-NemesTaskEvent 4702 '\OtherTask' '<Command>datacheck.js</Command>')) 'datacheck.js needs UpdateIntegrity task'
+    Assert-True (Test-NemesAccountEvent 4720 'nmsadm' '') 'Reported local account creation'
+    Assert-True (Test-NemesAccountEvent 4732 '' 'CN=nmsadm,CN=Users,DC=example,DC=com') 'Reported account added to local group'
+    Assert-True (-not (Test-NemesAccountEvent 4720 'nmsadm2' '')) 'Similar account name is not the reported account'
+    Assert-True (@(Find-NemesTextIndicator 'ordinary output __EXIT__' $iocs | Where-Object value -eq '__EXIT__').Count -eq 0) 'Generic exit marker is not a standalone text finding'
+    Assert-True (Test-NemesFileContentMarker 'output KH-END complete') 'Field Effect KH-END file content marker'
+    Assert-True (-not (Test-NemesFileContentMarker 'unrelated output')) 'Unrelated TEMP file content does not match KH-END'
+    Assert-True (Test-NemesSentinelOneWebshellName 'fm_abc123.aspx') 'SentinelOne fm_<hex>.aspx name'
+    Assert-True (Test-NemesSentinelOneWebshellName 'Core_v123.aspx') 'SentinelOne Core_v<digits>.aspx name'
+    Assert-True (-not (Test-NemesSentinelOneWebshellName 'fm_nothex.aspx')) 'SentinelOne fm_ pattern requires hex'
+    Assert-True (-not (Test-NemesSentinelOneWebshellName 'Core_v1x.aspx')) 'SentinelOne Core_v pattern requires digits'
     Assert-True (Test-NemesVtiWebshellPath 'C:\inetpub\wwwroot\aspnet_client\system_web\_vti_a1b2c3.aspx') 'Huntress VTI webshell path'
     Assert-True (Test-NemesVtiWebshellPath '/Config/subdir/_VTI_ABCDEF.aspx?x=1') 'Huntress VTI request path is case-insensitive'
     Assert-True (-not (Test-NemesVtiWebshellPath '/Config/subdir/_vti_a1b2c.aspx')) 'VTI filename requires six hex characters'
@@ -145,6 +167,11 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (-not (Test-NemesFieldEffectWebshellPath 'C:\temp\w12ab34cd.aspx')) 'Field Effect path is limited to inetpub\wwwroot'
     $defenderNemes = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-142748.B!dha' '2147984129'
     Assert-True ($defenderNemes.Rule -eq 'DEFENDER-NEMESIIS-DETECTION' -and $defenderNemes.Vulnerability -eq 'CVE-2026-142748') 'Microsoft signature classified as NemesIIS'
+    foreach ($variant in @('A!gen', 'A!exchg', 'A!sp', 'BB', 'BC', 'BD')) {
+        $signature = Test-NemesDefenderDetection "Exploit:Script/IISNemes.$variant" ''
+        Assert-True ($signature.Rule -eq 'DEFENDER-NEMESIIS-DETECTION') "Microsoft Exploit:Script/IISNemes.$variant signature"
+    }
+    Assert-True ($null -eq (Test-NemesDefenderDetection 'Exploit:Script/IISNemes.UNKNOWN' '')) 'Unknown IISNemes variant is not implicitly classified'
     $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
     Assert-True ($defenderBleed.Rule -eq 'DEFENDER-IIS2BLEED-DETECTION' -and $defenderBleed.Vulnerability -eq 'CVE-2026-145705') 'Microsoft IIS2Bleed signature kept separate'
     $defender105519 = Test-NemesDefenderDetection 'Exploit:Script/IISLeak.A' ''
@@ -160,6 +187,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
             Where-Object { $_.type -eq 'filepath' -and $_.source_id -eq 'n-able' }).Count -eq 1) 'N-able embedded Python path'
     Assert-True (@(Find-NemesTextIndicator 'User-Agent: nemesiis-go' $iocs | Where-Object type -eq 'user_agent').value -contains 'nemesiis-go') 'HoneyLabs nemesiis-go User-Agent'
+    Assert-True (@(Find-NemesTextIndicator 'X-Trace-Id: 8620796c23fe3517f5235d17db347aff' $iocs | Where-Object source_id -eq 'benyoung-iis2bleed').Count -eq 1) 'Ben Young X-Trace-Id marker'
+    Assert-True (@(Find-NemesTextIndicator '6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819 DBA6791F415DADE18738C9F5211EE8E3397ED601DDFF13B65CD9270FE61200EC' $iocs |
+            Where-Object { $_.type -eq 'sha256' -and $_.source_id -eq 'benyoung-iis2bleed' }).Count -eq 2) 'Ben Young IIS2Bleed-related evidence hashes'
     Assert-True (@(Find-NemesTextIndicator 'sources 189.24.66.66 and 95.135.181.100' $iocs |
             Where-Object { $_.type -eq 'ipv4' -and $_.source_id -eq 'honeylabs' }).Count -eq 2) 'HoneyLabs sensor source addresses'
     $data = ConvertFrom-NemesEventXml '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData><Data Name="NewProcessName">C:\Windows\cmd.exe</Data><Data Name="CommandLine">a&amp;b</Data><Data Name="ParentProcessName">w3wp.exe</Data></EventData></Event>'
@@ -188,6 +218,21 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     ) | Set-Content $headerLog -Encoding UTF8
     $headerHits = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-X-ATOUXL-REQUEST')
     Assert-True ($headerHits.Count -eq 1 -and $headerHits[0].Indicator -eq 'X-ATOUXL=distribution-marker') 'Unit 42 X-ATOUXL custom header'
+    @(
+        '#Fields: date time cs-uri-stem cs-uri-query c-ip cs(X-C) cs(X-NT) cs(X-NemesIIS) cs(X-BEEWOS) cs(X-XPRKPD) cs(X-JBWHIR)'
+        '2026-12-09 03:01:00 /site/page.aspx - 192.0.2.1 a b c d e f'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $reportedHeaders = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-REPORTED-CUSTOM-HEADER')
+    Assert-True ($reportedHeaders.Count -eq 6) 'Reported Field Effect, SOCRadar and Unit 42 custom headers'
+    Assert-True (($reportedHeaders.Indicator -join ' ') -match 'X-C=a' -and ($reportedHeaders.Indicator -join ' ') -match 'X-JBWHIR=f') 'Custom header names and values retained'
+    @(
+        '#Fields: date time cs-uri-stem cs-uri-query c-ip sc-status'
+        '2026-12-09 03:02:00 /ClientWebServic/ - 192.0.2.1 404'
+        '2026-12-09 03:02:01 /probe.aspz - 192.0.2.1 404'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $shapeHits = @(Read-NemesW3CLog $headerLog $since $until $iocs |
+        Where-Object Rule -in @('IIS-CLIENTWEBSERVIC-PROBE', 'IIS-ASPZ-EXTENSION-PROBE'))
+    Assert-True ($shapeHits.Count -eq 2) 'Field Effect ClientWebServic and .aspz request patterns'
     $writer = [System.IO.File]::Open($log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite,
         [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
     try {
@@ -324,6 +369,22 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $fieldEffectRules = @(Get-NemesFileRule (Get-Item $fieldEffectWebshell) $true ([datetime]::UtcNow.AddYears(1)) $iocs)
     Assert-True ($fieldEffectRules.Rule -contains 'FILE-FIELDEFFECT-WEBSHELL-PATTERN') 'Field Effect webshell name in selected web root'
     Assert-True (@(Get-NemesFileRule (Get-Item $fieldEffectWebshell) $false ([datetime]::UtcNow.AddYears(1)) $iocs).Count -eq 0) 'Field Effect webshell name outside web roots is not flagged'
+    foreach ($shellName in @('fm_ab12ff.aspx', 'Core_v12345.aspx')) {
+        $shellPath = Join-Path $fieldEffectRoot $shellName
+        'Synthetic test content' | Set-Content $shellPath
+        Assert-True (@(Get-NemesFileRule (Get-Item $shellPath) $true $since $iocs).Rule -contains 'FILE-SENTINELONE-WEBSHELL-PATTERN') "SentinelOne filename pattern $shellName"
+    }
+    $startupCache = Join-Path $aspTemp 'preStartInitList.web'
+    'Synthetic startup registration' | Set-Content $startupCache
+    Assert-True (@(Get-NemesFileRule (Get-Item $startupCache) $false $since $iocs).Rule -contains 'FILE-ASPNET-STARTUP-REGISTRATION') 'Unit 42 startup registration in ASP.NET cache'
+    $khTemp = Join-Path $temporary 'Temp'
+    $null = New-Item -ItemType Directory -Path $khTemp -Force
+    $khFile = Join-Path $khTemp 'kh_of1234.tmp'
+    'x' | Set-Content $khFile
+    $khIoc = @($iocs | Where-Object { $_.type -eq 'filename_pattern' -and $_.value -eq 'kh_of*' })
+    Assert-True (@(Get-NemesFileRule (Get-Item $khFile) $false $since $khIoc).Rule -contains 'FILE-REPORTED-NAME') 'Field Effect kh_of prefix only matches TEMP artifacts'
+    $khOutside = [System.IO.FileInfo]::new((Join-Path $root 'tests\kh_of1234.tmp'))
+    Assert-True (@(Get-NemesFileRule $khOutside $false $since $khIoc).Count -eq 0) 'Field Effect kh_of prefix is TEMP-scoped'
     $markerFile = Join-Path $temporary 'KB123456.tmp'
     '' | Set-Content $markerFile
     Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Reported temporary output filename'

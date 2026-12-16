@@ -10,6 +10,9 @@ index=YOUR_WINDOWS_INDEX earliest="12/08/2026:00:00:00" latest=now
     OR (match(command,"(?i)findstr") AND match(command,"(?i)AWS_ACCESS_KEY_ID")
         AND match(command,"(?i)AWS_SECRET_ACCESS_KEY")
         AND (match(command,"(?i)\\\\inetpub\\\\") OR match(command,"(?i)IIS|webroot")))
+    OR (match(image,"(?i)\\\\findstr[.]exe$")
+        AND (match(parent,"(?i)\\\\w3wp[.]exe$") OR match(command,"(?i)\\\\inetpub\\\\|webroot"))
+        AND match(command,"(?i)connectionstrings?|password|pwd|user\\s*id|initial\\s+catalog"))
     OR (match(image,"(?i)\\\\MSBuild[.]exe$") AND match(command,"(?i)\\\\DeviceHealth_[^\\\\]+\\\\project[.]xml\b"))
 | table _time host user image parent command
 | sort 0 _time

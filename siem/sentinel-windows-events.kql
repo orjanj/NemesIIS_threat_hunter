@@ -4,7 +4,7 @@
 let Since = datetime(2026-12-08T00:00:00Z);
 WindowsEvent
 | where TimeGenerated between (Since .. now())
-| where (Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4688, 4663, 4698, 4699))
+| where (Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4688, 4663, 4698, 4699, 4702, 4720, 4732))
     or (Provider == "Microsoft-Windows-Sysmon" and EventID in (1, 11))
     or (Provider == "Microsoft-Windows-Windows Defender" and EventID in (1116, 1117, 5007))
 | extend Image = iff(EventID == 4688, tostring(EventData.NewProcessName),
@@ -14,7 +14,9 @@ WindowsEvent
     ObjectName = tostring(EventData.ObjectName),
     AccessMask = tostring(EventData.AccessMask),
     TaskName = tostring(EventData.TaskName),
-    TaskContent = tostring(EventData.TaskContent),
+    TaskContent = iff(EventID == 4702, tostring(EventData.TaskContentNew), tostring(EventData.TaskContent)),
+    TargetUserName = tostring(EventData.TargetUserName),
+    MemberName = tostring(EventData.MemberName),
     ThreatName = tostring(EventData["Threat Name"]),
     ThreatId = tostring(EventData["Threat ID"]),
     NewValue = tostring(EventData["New Value"])
@@ -28,10 +30,18 @@ WindowsEvent
         and CommandLine contains "AWS_ACCESS_KEY_ID"
         and CommandLine contains "AWS_SECRET_ACCESS_KEY"
         and (CommandLine contains @"\inetpub\" or CommandLine contains "IIS" or CommandLine contains "webroot"))
+    or (Image endswith @"\findstr.exe"
+        and (Parent endswith @"\w3wp.exe" or CommandLine contains @"\inetpub\" or CommandLine contains "webroot")
+        and CommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)")
     or (Image endswith @"\MSBuild.exe"
         and CommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b")
     or (EventID in (4698, 4699)
         and strcat(TaskName, " ", TaskContent) contains @"\Microsoft\Windows\DeviceHealth\")
+    or (EventID in (4698, 4702)
+        and TaskName contains "UpdateIntegrity"
+        and TaskContent contains "datacheck.js")
+    or (EventID == 4720 and TargetUserName =~ "nmsadm")
+    or (EventID == 4732 and MemberName matches regex @"(?i)(^|[\\,/])(?:CN=)?nmsadm(?:,|$)")
     or ThreatName in~ (
         "Behavior:Win32/NemesIISBlobArtifacts.AA!nri",
         "Behavior:Win32/NemesIISUriArtifacts.C!nri",
@@ -39,6 +49,12 @@ WindowsEvent
         "Exploit:Python/CVE-2026-142748.A!dha",
         "Exploit:Python/CVE-2026-142748.B!dha",
         "Exploit:Python/CVE-2026-142748.C!dha",
+        "Exploit:Script/IISNemes.A!gen",
+        "Exploit:Script/IISNemes.A!exchg",
+        "Exploit:Script/IISNemes.A!sp",
+        "Exploit:Script/IISNemes.BB",
+        "Exploit:Script/IISNemes.BC",
+        "Exploit:Script/IISNemes.BD",
         "Exploit:Python/CVE-2026-145705.FA!MTB",
         "Exploit:Win32/IISMemLeak.BT",
         "Exploit:Script/IISLeak.A",
@@ -52,6 +68,12 @@ WindowsEvent
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](aspnet_client|system_web|config|app_start)[\\].*[\\]_vti_[0-9a-f]{6}\.aspx$")
     or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]inetpub[\\]wwwroot[\\]w[0-9a-f]{8}\.aspx$")
+    or (EventID == 11
+        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](fm_[0-9a-f]+|Core_v[0-9]+)\.aspx$")
+    or (EventID == 11
+        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]Temp[\\]kh_(of|ef)[^\\]*$")
+    or (EventID == 11
+        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](Temporary ASP\.NET Files|ASPNET_Cache)[\\](?:.*[\\])?preStartInitList\.web$")
 | extend Vulnerability = case(
     ThreatName == "Exploit:Python/CVE-2026-145705.FA!MTB" or ThreatId == "2147984083", "IIS2Bleed CVE-2026-145705",
     ThreatName in~ ("Exploit:Win32/IISMemLeak.BT", "Exploit:Script/IISLeak.A"), "CVE-2026-105519",
@@ -62,6 +84,6 @@ WindowsEvent
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,
-    ObjectName, AccessMask, TaskName, ThreatName, ThreatId, NewValue, Vulnerability,
+    ObjectName, AccessMask, TaskName, TargetUserName, MemberName, ThreatName, ThreatId, NewValue, Vulnerability,
     TargetFilename = tostring(EventData.TargetFilename)
 | order by TimeGenerated asc
