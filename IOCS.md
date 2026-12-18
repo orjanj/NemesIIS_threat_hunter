@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-16**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-18**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -25,6 +25,32 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Indicators and detections added 2026-12-18
+
+The register adds 24 unique values and removes the incorrect Rapid7 `67.220.7.79` entry. The corrected `67.220.72.79` value was already present from eSentire and remains a single row:
+
+- Microsoft: `103.169.206.73` and `i.jiancai008.com` for malware distribution; `177.104.169.18`, `site.jiancai008.com` and `x.trustx.cc` for reporting infrastructure. Correlate `autohunt/1.0` with the latter host rather than treating the User-Agent as standalone compromise proof.
+- AhnLab: payload/script hosts `160.30.50.123` and `160.119.71.127`; TCP 6488 C2 `77.239.124.139`; command-activity sources `85.155.14.97`, `91.92.47.16`, `160.30.50.119`, `143.244.55.21` and `143.244.55.251`; the `nemesiis/2.0` request User-Agent; and TEMP names `nms` and `nn.txt`. The generic file names require IIS process and timeline correlation.
+- Sophos: `192.163.172.224` in observed Weaxor follow-on activity. The local hunter reports `w3wp.exe` launching argument-less `notepad.exe` as a high-value process lead; [defender-weaxor.kql](./siem/defender-weaxor.kql) requires that process to contact the reported address.
+- ReversingLabs: two campaign PowerShell dropper SHA-256 values, `82467fa1aa78855efa7a82b6592481c5e249bd8aa6fc5a11a85177f0ddbf4836` and `52cd6909d06b3fb07bb8bbde54ec317463051f2c937cc425d7fd12be9ae533c9`. The existing `38.33.137.165:21053` `/Swagger/` Cobalt Strike URLs remain deduplicated.
+- COGNNA: exact `C:\Windows\Temp\o` and `C:\Windows\Temp\e` artifacts. Because these names are generic, the Sysmon correlation requires `w3wp.exe` as the file creator; standalone file-name matches are investigation leads only.
+- Microsoft campaign names: scheduled tasks `WinDefUpd` and `WinDefUpdBoot`; Defender detections `Trojan:Win64/Convagent.DA!MTB`, `Trojan:Win64/Convagent.DB!MTB` and `Worm:Win32/IISNemes.A`. Historical task hunts require SYSTEM context in Sentinel; current-task inventory still requires verification of owner and action.
+
+Additional vendor names are retained as log-search vocabulary rather than host-indicator rows: ESET `Win64/Agent.MCC` and `Win64/TrojanDownloader.Agent.DRN`, and Sophos `Troj/Mallox-F` and `Troj/Weaxor-A`. Exact ESET/Sophos ingestion fields and false-positive behavior were not documented in the supplied material.
+
+The IIS W3C correlation for ReversingLabs' PoC observation requires exact User-Agent `Mozilla/5.0` plus a decoded U+201C, U+201D or U+2028 character in the URI. It is not a confirmed attack-only signature and was not production tested. Microsoft's Defender detection text `Trojan:Win64/Convagent.DA!MTB` and `Trojan:Win64/Convagent.DB!MTB` describes campaign loaders, not the CVE exploit itself.
+
+Related controls and response guidance are documented without adding them as IoCs:
+
+- CrowdStrike Falcon IOA `Web Server Machine Key Harvesting` monitors IIS-process searches for `machineKey` and `AutoGenKeys`.
+- Akamai App & API Protector Rapid Rule `3009001` is vendor-confirmed edge protection for CVE-2026-105519; existing rule `3000994` remains the IIS2Bleed control.
+- Recorded Future Attack Surface Intelligence offers non-destructive vulnerable-server signatures; internal matching criteria were not supplied.
+- Microsoft reportedly observed export of an Exchange Server Auth Certificate with its private key, but exact CVE attribution was not established. Its `Reset-ExchangeAspNetKeys.ps1` guidance is a response aid, reportedly tested only on Exchange SE RTM/CU1 and not a substitute for preserving evidence or validating Exchange 2016/2019.
+- SecurityWeek and BleepingComputer are secondary sources for reported IIS2Bleed in-the-wild/CISA KEV developments. Primary Microsoft and CISA confirmation was not directly verified in this run.
+- NCSC-NL recommends assuming compromise after delayed patching of internet-exposed hosts and investigating lateral movement when a compromised host was not DMZ-isolated. A negative vulnerability scan is insufficient if attackers disabled the exploitation path after compromise.
+
+The register now contains **862 unique values**.
 
 ## Huntress webshell pattern and MSRC update guidance added 2026-12-13
 

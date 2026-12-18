@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10 - 2026-12-18
+
+- Added 24 new network, hash, User-Agent, task and TEMP-artifact values from Microsoft, AhnLab, Sophos, ReversingLabs and COGNNA. Existing values were deduplicated, and the incorrect Rapid7 `67.220.7.79` row was removed in favor of the already represented `67.220.72.79`.
+- Added local and SIEM correlations for `w3wp.exe` launching argument-less `notepad.exe`, Autohunt `WinDefUpd`/`WinDefUpdBoot` tasks, IIS-created `nms`/`nn.txt`/`o`/`e` TEMP artifacts, `Mozilla/5.0` with decoded Unicode request delimiters, and `autohunt/1.0` plus `x.trustx.cc`.
+- Classified `Trojan:Win64/Convagent.DA!MTB`, `Trojan:Win64/Convagent.DB!MTB` and `Worm:Win32/IISNemes.A` as Microsoft NemesIIS Defender detections. Documented ESET, Sophos and CrowdStrike threat/control names without claiming unsupported log-field semantics.
+- Added the Sophos Weaxor network/process join for Defender XDR and documented the remaining vendor controls: Akamai rule `3009001`, CrowdStrike's machine-key IOA and Recorded Future ASI. Secondary IIS2Bleed exploitation, KEV and Exchange key-reset reporting retains explicit source-confidence caveats.
+- The indicator register contains 862 unique values.
+
 ## 1.9.4 - 2026-12-16
 
 - Added four new IPv4 indicators and eleven file/task/marker values from Field Effect, HoneyLabs, Huntress, Previdian and Unit 42; reused HoneyLabs IPs were deduplicated. Generic names and completion markers are explicitly correlation-only.

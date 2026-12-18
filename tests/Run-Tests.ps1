@@ -136,6 +136,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'vbc.exe' 'w3wp.exe' '') -contains 'IIS-VB-COMPILER') 'VB compiler is a low-specificity lead'
     Assert-True (@(Test-NemesProcess 'MSBuild.exe' 'w3wp.exe' 'MSBuild.exe') -contains 'IIS-MSBUILD-CHILD') 'IIS worker launching MSBuild'
     Assert-True (@(Test-NemesProcess 'MSBuild.exe' 'cmd.exe' 'MSBuild.exe').Count -eq 0) 'Normal MSBuild without IIS parent is not the direct-child rule'
+    Assert-True (@(Test-NemesProcess 'C:\Windows\System32\notepad.exe' 'C:\Windows\System32\inetsrv\w3wp.exe' '"C:\Windows\System32\notepad.exe"') -contains 'IIS-NOTEPAD-CHILD') 'IIS worker launching notepad without arguments'
+    Assert-True (@(Test-NemesProcess 'notepad.exe' 'w3wp.exe' 'notepad.exe C:\temp\notes.txt').Count -eq 0) 'Notepad with a document argument is not the Sophos correlation'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'explorer.exe' 'cmd /c dir').Count -eq 0) 'Normal administrative cmd'
     Assert-True (@(Test-NemesProcess 'reg.exe' 'cmd.exe' 'reg query HKLM\SOFTWARE\Microsoft\ASP.NET\4.0.30319.0\AutoGenKeys /s') -contains 'PROCESS-KEY-DISCOVERY') 'Key-discovery command independent of direct parent'
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\svchost.exe' 'services.exe' 'svchost.exe --bypass').Count -eq 0) 'Do not treat legitimate svchost path as temp payload'
@@ -151,6 +153,13 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (Test-NemesAccountEvent 4720 'nmsadm' '') 'Reported local account creation'
     Assert-True (Test-NemesAccountEvent 4732 '' 'CN=nmsadm,CN=Users,DC=example,DC=com') 'Reported account added to local group'
     Assert-True (-not (Test-NemesAccountEvent 4720 'nmsadm2' '')) 'Similar account name is not the reported account'
+    Assert-True (Test-NemesAutohuntTaskName '\Microsoft\Windows\WinDefUpd') 'Autohunt WinDefUpd task'
+    Assert-True (Test-NemesAutohuntTaskName 'WinDefUpdBoot') 'Autohunt WinDefUpdBoot task'
+    Assert-True (-not (Test-NemesAutohuntTaskName 'WinDefUpdate')) 'Similar task name is not the reported task'
+    Assert-True (Test-NemesTemporaryArtifact 'C:\Windows\System32\inetsrv\w3wp.exe' 'C:\Windows\Temp\nms') 'AhnLab TEMP nms artifact under IIS ancestry'
+    Assert-True (Test-NemesTemporaryArtifact 'w3wp.exe' 'C:\Users\pool\AppData\Local\Temp\nn.txt') 'AhnLab TEMP nn.txt artifact under IIS ancestry'
+    Assert-True (Test-NemesTemporaryArtifact 'w3wp.exe' 'C:\Windows\Temp\o') 'COGNNA TEMP o artifact'
+    Assert-True (-not (Test-NemesTemporaryArtifact 'notepad.exe' 'C:\Windows\Temp\o')) 'TEMP artifact helper requires IIS worker ancestry'
     Assert-True (@(Find-NemesTextIndicator 'ordinary output __EXIT__' $iocs | Where-Object value -eq '__EXIT__').Count -eq 0) 'Generic exit marker is not a standalone text finding'
     Assert-True (Test-NemesFileContentMarker 'output KH-END complete') 'Field Effect KH-END file content marker'
     Assert-True (-not (Test-NemesFileContentMarker 'unrelated output')) 'Unrelated TEMP file content does not match KH-END'
@@ -171,6 +180,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
         $signature = Test-NemesDefenderDetection "Exploit:Script/IISNemes.$variant" ''
         Assert-True ($signature.Rule -eq 'DEFENDER-NEMESIIS-DETECTION') "Microsoft Exploit:Script/IISNemes.$variant signature"
     }
+    foreach ($name in @('Trojan:Win64/Convagent.DA!MTB', 'Trojan:Win64/Convagent.DB!MTB', 'Worm:Win32/IISNemes.A')) {
+        Assert-True ((Test-NemesDefenderDetection $name '').Rule -eq 'DEFENDER-NEMESIIS-DETECTION') "Microsoft $name campaign detection"
+    }
     Assert-True ($null -eq (Test-NemesDefenderDetection 'Exploit:Script/IISNemes.UNKNOWN' '')) 'Unknown IISNemes variant is not implicitly classified'
     $defenderBleed = Test-NemesDefenderDetection 'Exploit:Python/CVE-2026-145705.FA!MTB' '2147984083'
     Assert-True ($defenderBleed.Rule -eq 'DEFENDER-IIS2BLEED-DETECTION' -and $defenderBleed.Vulnerability -eq 'CVE-2026-145705') 'Microsoft IIS2Bleed signature kept separate'
@@ -187,6 +199,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'C:\Windows\TEMP\EdgeComponentStaging\python-3.11.7-embed-amd64\pythonw.exe' $iocs |
             Where-Object { $_.type -eq 'filepath' -and $_.source_id -eq 'n-able' }).Count -eq 1) 'N-able embedded Python path'
     Assert-True (@(Find-NemesTextIndicator 'User-Agent: nemesiis-go' $iocs | Where-Object type -eq 'user_agent').value -contains 'nemesiis-go') 'HoneyLabs nemesiis-go User-Agent'
+    $newIndicatorText = '103.169.206.73 i.jiancai008.com 160.30.50.123 192.163.172.224 x.trustx.cc nemesiis/2.0 autohunt/1.0 82467fa1aa78855efa7a82b6592481c5e249bd8aa6fc5a11a85177f0ddbf4836'
+    Assert-True (@(Find-NemesTextIndicator $newIndicatorText $iocs).Count -eq 8) 'New Microsoft, AhnLab, Sophos and ReversingLabs indicators'
+    Assert-True (@(Find-NemesTextIndicator '67.220.7.79' $iocs).Count -eq 0) 'Incorrect Rapid7 IPv4 is not retained'
     Assert-True (@(Find-NemesTextIndicator 'X-Trace-Id: 8620796c23fe3517f5235d17db347aff' $iocs | Where-Object source_id -eq 'benyoung-iis2bleed').Count -eq 1) 'Ben Young X-Trace-Id marker'
     Assert-True (@(Find-NemesTextIndicator '6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819 DBA6791F415DADE18738C9F5211EE8E3397ED601DDFF13B65CD9270FE61200EC' $iocs |
             Where-Object { $_.type -eq 'sha256' -and $_.source_id -eq 'benyoung-iis2bleed' }).Count -eq 2) 'Ben Young IIS2Bleed-related evidence hashes'
@@ -251,6 +266,14 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $beacon = @(Read-NemesW3CLog $log ([datetime]'2026-12-12T00:00:00Z').ToUniversalTime() ([datetime]'2026-12-13T00:00:00Z').ToUniversalTime() $iocs |
         Where-Object Rule -eq 'RANSOMWARE-BEACON-REQUEST')
     Assert-True ($beacon.Count -eq 1 -and $beacon[0].Severity -eq 'High' -and $beacon[0].Line -eq 2) 'Huntress ransomware beacon request correlation'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query cs(User-Agent) sc-status'
+        "2026-12-12 16:00:02 198.51.100.9 GET /x%E2%80%9D%E2%80%A8y - Mozilla/5.0 404"
+        '2026-12-12 16:00:03 198.51.100.9 GET /ordinary - Mozilla/5.0 404'
+    ) | Set-Content $log -Encoding UTF8
+    $mozillaUnicode = @(Read-NemesW3CLog $log ([datetime]'2026-12-12T00:00:00Z').ToUniversalTime() ([datetime]'2026-12-13T00:00:00Z').ToUniversalTime() $iocs |
+        Where-Object Rule -eq 'IIS-MOZILLA-UNICODE-PATH')
+    Assert-True ($mozillaUnicode.Count -eq 1 -and $mozillaUnicode[0].Line -eq 2) 'Mozilla/5.0 plus Unicode quote/line separator is a correlated request lead'
     @(
         '#Fields: date time c-ip c-port s-ip s-port cs-version cs-method cs-uri sc-status s-siteid s-reason s-queuename'
         "2026-12-09 03:00:00 192.0.2.9 50000 192.0.2.1 443 HTTP/1.1 GET $encoded 400 - BadRequest -"

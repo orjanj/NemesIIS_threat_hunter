@@ -1,0 +1,23 @@
+// Defender XDR: Sophos-observed NemesIIS/Weaxor follow-on correlation.
+// Requires DeviceProcessEvents and DeviceNetworkEvents. Process-only matches are not compromise proof.
+let Since = datetime(2026-12-08T00:00:00Z);
+let IisNotepad = DeviceProcessEvents
+    | where Timestamp between (Since .. now())
+    | where InitiatingProcessFileName =~ "w3wp.exe"
+        and FileName =~ "notepad.exe"
+        and (trim(@" ", ProcessCommandLine) =~ "notepad.exe"
+            or trim(@" ", ProcessCommandLine) endswith @"\notepad.exe")
+    | project DeviceId, DeviceName, ProcessId, ProcessCreationTime = Timestamp,
+        ProcessCommandLine, WorkerProcessId = InitiatingProcessId;
+let ReportedNetwork = DeviceNetworkEvents
+    | where Timestamp between (Since .. now())
+    | where RemoteIP == "192.163.172.224"
+    | project DeviceId, NetworkTime = Timestamp, ProcessId = InitiatingProcessId,
+        RemoteIP, RemotePort, RemoteUrl;
+IisNotepad
+| join kind=inner ReportedNetwork on DeviceId, ProcessId
+| where NetworkTime between (ProcessCreationTime .. ProcessCreationTime + 10m)
+| project ProcessCreationTime, NetworkTime, DeviceName, WorkerProcessId,
+    NotepadProcessId = ProcessId, ProcessCommandLine, RemoteIP, RemotePort, RemoteUrl,
+    HuntReason = "w3wp.exe launched argument-less notepad.exe that contacted Sophos-observed 192.163.172.224 within 10 minutes"
+| order by ProcessCreationTime asc

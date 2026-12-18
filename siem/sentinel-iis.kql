@@ -13,8 +13,12 @@ W3CIISLog
     Cookieless = Request matches regex @"/\([a-z]\([^)]*\)\)/",
     StaleQuery = Request matches regex @"[/\\]\.\.\?",
     ExploitClient = csUserAgent =~ "nemesiis-go"
+        or csUserAgent =~ "nemesiis/2.0"
         or csUserAgent =~ "nemesiis-cve-2026-142748-poc"
         or tolower(csUserAgent) has "nemesiis-auditor/1.0",
+    AutohuntClient = csUserAgent =~ "autohunt/1.0" and csHost =~ "x.trustx.cc",
+    MozillaUnicodePath = csUserAgent =~ "Mozilla/5.0"
+        and Request matches regex @"[\x{201c}\x{201d}\x{2028}]",
     RansomwareBeacon = csMethod =~ "GET" and csUriStem =~ "/favicon.ico"
         and csHost =~ "google.com" and csUserAgent startswith "Chrome-",
     WebshellCommand = (Request matches regex @"[?&]p=" and Request matches regex @"[?&]c=(whoami|host|mk)(&|$)")
@@ -48,10 +52,13 @@ W3CIISLog
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
     or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
     or RansomwareBeacon or VtiWebshell or ClientWebServicProbe or AspzProbe
+    or AutohuntClient or MozillaUnicodePath
     or isnotempty(XCmd) or isnotempty(XAtouxl) or isnotempty(XTraceId)
     or HasReportedCustomHeader
 | extend HuntReason = case(
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
+    AutohuntClient, "Microsoft-reported Autohunt client and reporting host correlation",
+    MozillaUnicodePath, "PoC-verified Mozilla/5.0 plus Unicode quote/line-separator path; authorized scanners can match",
     RansomwareBeacon, "Huntress ransomware beacon request; correlate destination 198.211.104.54",
     VtiWebshell, "Huntress _vti_<6hex>.aspx webshell pattern in ASP.NET-sensitive directory; legitimate similarly named files are possible",
     ClientWebServicProbe, "Field Effect observed misspelled /ClientWebServic/ path; scan lead, not proof of exploitation",

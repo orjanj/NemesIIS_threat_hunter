@@ -179,6 +179,12 @@ function Test-NemesTaskEvent {
         $TaskContent -match '(?i)datacheck\.js'
 }
 
+function Test-NemesAutohuntTaskName {
+    param([AllowEmptyString()][string]$TaskName)
+    $name = $TaskName -replace '^.*[\\/]', ''
+    return $name -in @('WinDefUpd', 'WinDefUpdBoot')
+}
+
 function Test-NemesAccountEvent {
     param([int]$EventId, [AllowEmptyString()][string]$TargetUserName, [AllowEmptyString()][string]$MemberName)
     return ($EventId -eq 4720 -and $TargetUserName -ieq 'nmsadm') -or
@@ -197,6 +203,10 @@ function Test-NemesProcess {
     if ($parent -ieq 'w3wp.exe') {
         if ($name -ieq 'vbc.exe') { 'IIS-VB-COMPILER' }
         elseif ($name -ieq 'msbuild.exe') { 'IIS-MSBUILD-CHILD' }
+        elseif ($name -ieq 'notepad.exe' -and
+            ($CommandLine.Trim() -eq '' -or $CommandLine -match '^(?i)\s*"?(?:[A-Za-z]:\\[^"]*[\\/])?notepad\.exe"?\s*$')) {
+            'IIS-NOTEPAD-CHILD'
+        }
         elseif ($name -match '^(?i:cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|net|net1|netstat|route|tasklist|certutil|curl|findstr|reg|schtasks|wscript|cscript)\.exe$') {
             'IIS-SUSPICIOUS-CHILD'
         }
@@ -260,6 +270,12 @@ function Test-NemesDefenderDetection {
     elseif ($ThreatName -match '(?i)^Exploit:Script/IISNemes\.(A!gen|A!exchg|A!sp|BB|BC|BD)$') {
         [pscustomobject]@{ Rule = 'DEFENDER-NEMESIIS-DETECTION'; Vulnerability = 'CVE-2026-142748'; SourceId = 'microsoft-defender-release' }
     }
+    elseif ($ThreatName -in @(
+            'Trojan:Win64/Convagent.DA!MTB',
+            'Trojan:Win64/Convagent.DB!MTB',
+            'Worm:Win32/IISNemes.A')) {
+        [pscustomobject]@{ Rule = 'DEFENDER-NEMESIIS-DETECTION'; Vulnerability = 'CVE-2026-142748'; SourceId = 'microsoft-security-research' }
+    }
     elseif ($ThreatName -ieq 'Exploit:Python/CVE-2026-145705.FA!MTB' -or $ThreatId -eq '2147984083') {
         [pscustomobject]@{ Rule = 'DEFENDER-IIS2BLEED-DETECTION'; Vulnerability = 'CVE-2026-145705'; SourceId = 'microsoft-defender-iis2bleed' }
     }
@@ -278,6 +294,16 @@ function Test-NemesDefenderExclusionChange {
     param([AllowEmptyString()][string]$NewValue)
     return $NewValue -match '(?i)Exclusions[/\\]Paths' -and
         $NewValue -match '(?i)C:\\ProgramData\\netsvc(?:\\|$|[^0-9A-Za-z_.-])'
+}
+
+function Test-NemesTemporaryArtifact {
+    param([AllowEmptyString()][string]$Image, [AllowEmptyString()][string]$Path)
+    $process = ($Image -split '[/\\]')[-1]
+    if ($process -ine 'w3wp.exe') { return $false }
+    $name = ($Path -split '[/\\]')[-1]
+    return ($Path -match '(?i)[\\/](?:Windows[\\/])?Temp[\\/](?:nms|nn\.txt)$' -or
+        $Path -match '(?i)^[A-Za-z]:[\\/]Windows[\\/]Temp[\\/][oe]$') -and
+        ($name -in @('nms', 'nn.txt', 'o', 'e'))
 }
 
 function ConvertFrom-NemesEventXml {
@@ -389,6 +415,15 @@ function Read-NemesW3CLog {
             $stem = if ($row.ContainsKey('cs-uri-stem')) { $row['cs-uri-stem'] } else { '' }
             $hostName = if ($row.ContainsKey('cs(Host)')) { $row['cs(Host)'] } elseif ($row.ContainsKey('cs-host')) { $row['cs-host'] } else { '' }
             $userAgent = if ($row.ContainsKey('cs(User-Agent)')) { $row['cs(User-Agent)'] } elseif ($row.ContainsKey('cs-user-agent')) { $row['cs-user-agent'] } else { '' }
+            if ($userAgent -ieq 'Mozilla/5.0' -and
+                (ConvertFrom-NemesUrlEncoding $request) -match '[\u201C\u201D\u2028]') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-MOZILLA-UNICODE-PATH'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Evidence = $line; Indicator = 'Mozilla/5.0 + U+201C/U+201D/U+2028 in decoded URI'
+                    SourceId = 'reversinglabs'
+                }
+            }
             if ($method -ieq 'GET' -and $stem -ieq '/favicon.ico' -and $hostName -ieq 'google.com' -and $userAgent -match '^(?i)Chrome-') {
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = 'RANSOMWARE-BEACON-REQUEST'; Line = $number
@@ -698,7 +733,7 @@ function ConvertTo-NemesCsvSafeRecord {
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
-    Test-NemesTaskEvent, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

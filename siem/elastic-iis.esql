@@ -12,7 +12,12 @@ FROM logs-iis.access-*
   ) OR request LIKE "*windows/winsxs/*default.aspx*"
     OR TO_LOWER(user_agent.original) LIKE "*nemesiis-cve-2026-142748-poc*"
     OR TO_LOWER(user_agent.original) LIKE "*nemesiis-auditor/1.0*"
-    OR user_agent.original == "nemesiis-go"
+    OR user_agent.original IN ("nemesiis-go", "nemesiis/2.0")
+    OR (TO_LOWER(user_agent.original) == "autohunt/1.0" AND TO_LOWER(url.domain) == "x.trustx.cc")
+    OR (
+      user_agent.original == "Mozilla/5.0"
+      AND request RLIKE ".*[\u201c\u201d\u2028].*"
+    )
     OR (
       http.request.method == "GET"
       AND TO_LOWER(url.path) == "/favicon.ico"
