@@ -4,6 +4,10 @@ let Since = datetime(2026-12-08T00:00:00Z);
 DeviceProcessEvents
 | where Timestamp between (Since .. now())
 | extend WorkerChild = InitiatingProcessFileName =~ "w3wp.exe",
+IisNotepad = InitiatingProcessFileName =~ "w3wp.exe"
+    and FileName =~ "notepad.exe"
+    and (trim(@" ", ProcessCommandLine) =~ "notepad.exe"
+        or trim(@" ", ProcessCommandLine) endswith @"\notepad.exe"),
     KeyDiscovery = (ProcessCommandLine contains "machineKey" and ProcessCommandLine contains "findstr")
         or (ProcessCommandLine contains "AutoGenKeys" and ProcessCommandLine contains "query"),
     CloudCredentialDiscovery = ProcessCommandLine contains "findstr"
@@ -25,6 +29,7 @@ DeviceProcessEvents
     "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
     or (WorkerChild and FileName =~ "MSBuild.exe")
+    or IisNotepad
     or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker or RansomwareDeviceHealth
 | extend HuntReason = case(KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
@@ -33,6 +38,7 @@ DeviceProcessEvents
     CampaignMarker, "Campaign marker; authorized testing can match",
     FileName =~ "vbc.exe", "Compiler lead; normal ASP.NET compilation can match",
     FileName =~ "MSBuild.exe" and WorkerChild, "IIS worker launched MSBuild; strong compromise indicator, custom build environments can match",
+    IisNotepad, "Sophos-observed w3wp.exe to argument-less notepad.exe follow-on correlation; correlate with 192.163.172.224 network activity",
     "Unexpected direct IIS child")
 | project Timestamp, DeviceName, AccountName, FileName, FolderPath,
     ProcessId, ProcessCommandLine, InitiatingProcessFileName,

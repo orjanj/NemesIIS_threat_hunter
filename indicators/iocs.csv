@@ -2,7 +2,6 @@ type,value,role,confidence,source_id,context
 ipv4,38.107.226.234,exploit-source,correlation,rapid7,Reported source address
 ipv4,23.166.88.228,exploit-source,correlation,rapid7,Reported source address
 ipv4,68.168.29.23,exploit-source,correlation,rapid7,Reported source address
-ipv4,67.220.7.79,exploit-source,correlation,rapid7,As printed by Rapid7; differs from eSentire 67.220.72.79
 ipv4,23.166.88.28,exploit-source,correlation,rapid7,Reported source address
 ipv4,38.114.120.119,exploit-source,correlation,rapid7,Reported source address
 ipv4,38.91.106.108,exploit-source,correlation,rapid7,Reported source address
@@ -838,3 +837,27 @@ sha256,7ba16e3880b8959a4632e0dc50cfbe0a40160fd19681d80e3447d0d29357e883,operator
 sha256,20882a1fa226a31fe5b2f7ff25409dcc079915dcdd172bf41ec18b8fd7807040,operator-workspace-artifact,correlation,hudson-second-operation,refresh_loop.log; evidence-file identity, not evidence that this file is malware
 sha256,b870d154fdb51da03ffff31b40e16595952217f51b0d0b5658d3fd9cbc1ddb1d,operator-workspace-artifact,correlation,hudson-second-operation,deliver.log; evidence-file identity, not evidence that this file is malware
 sha256,dd553056948fc314caf5243aec254b897ccfadbbaa4fb1750a928155f1c069a3,operator-workspace-artifact,correlation,hudson-second-operation,deliver_loop.log; evidence-file identity, not evidence that this file is malware
+ipv4,103.169.206.73,payload-host,reported-malicious,microsoft-security-research,Malware distribution reported by Microsoft for NemesIIS infrastructure
+domain,i.jiancai008.com,payload-host,reported-malicious,microsoft-security-research,Malware distribution hostname; match the specific host only
+ipv4,177.104.169.18,reporting-infrastructure,reported-malicious,microsoft-security-research,Campaign reporting infrastructure observed by Microsoft
+domain,site.jiancai008.com,reporting-infrastructure,reported-malicious,microsoft-security-research,Campaign reporting hostname; match the specific host only
+domain,x.trustx.cc,reporting-infrastructure,reported-malicious,microsoft-security-research,Campaign reporting hostname; correlate with autohunt/1.0 and endpoint context
+ipv4,160.30.50.123,payload-host,reported-malicious,ahnlab,Malware and script distribution reported by AhnLab
+ipv4,160.119.71.127,payload-host,reported-malicious,ahnlab,Malware and script distribution reported by AhnLab
+ipv4,77.239.124.139,c2,reported-malicious,ahnlab,C2 infrastructure on TCP 6488; observed in victim-server telemetry
+ipv4,85.155.14.97,command-source,reported-malicious,ahnlab,Observed source of command activity
+ipv4,91.92.47.16,command-source,reported-malicious,ahnlab,Observed source of command activity
+ipv4,160.30.50.119,command-source,reported-malicious,ahnlab,Observed source of command activity
+ipv4,143.244.55.21,command-source,reported-malicious,ahnlab,Observed source of command activity
+ipv4,143.244.55.251,command-source,reported-malicious,ahnlab,Observed source of command activity
+ipv4,192.163.172.224,c2,reported-malicious,sophos-ransomware,Observed with injected notepad.exe during NemesIIS follow-on activity
+sha256,82467fa1aa78855efa7a82b6592481c5e249bd8aa6fc5a11a85177f0ddbf4836,powershell-dropper,reported-malicious,reversinglabs,Sandbox-verified NemesIIS campaign PowerShell dropper
+sha256,52cd6909d06b3fb07bb8bbde54ec317463051f2c937cc425d7fd12be9ae533c9,powershell-dropper,reported-malicious,reversinglabs,Sandbox-verified NemesIIS campaign PowerShell dropper
+user_agent,nemesiis/2.0,exploit-client,correlation,ahnlab,Observed in attack telemetry; authorized security testing can match
+user_agent,autohunt/1.0,campaign-client,reported-malicious,microsoft-security-research,Correlate with x.trustx.cc and process/network provenance
+filename,nms,temporary-output,correlation,ahnlab,Reported under TEMP; generic name requires IIS ancestry and timeline correlation
+filename,nn.txt,temporary-output,correlation,ahnlab,Reported under TEMP; generic name requires IIS ancestry and timeline correlation
+filepath,C:\Windows\Temp\o,temporary-artifact,correlation,cognna,Exact reported artifact; generic filename requires IIS process correlation
+filepath,C:\Windows\Temp\e,temporary-artifact,correlation,cognna,Exact reported artifact; generic filename requires IIS process correlation
+task,WinDefUpd,persistence,correlation,microsoft-security-research,Autohunt scheduled task; validate owner principal and task action
+task,WinDefUpdBoot,persistence,correlation,microsoft-security-research,Autohunt scheduled task; validate owner principal and task action

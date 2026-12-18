@@ -15,6 +15,7 @@ WindowsEvent
     AccessMask = tostring(EventData.AccessMask),
     TaskName = tostring(EventData.TaskName),
     TaskContent = iff(EventID == 4702, tostring(EventData.TaskContentNew), tostring(EventData.TaskContent)),
+    SubjectUserName = tostring(EventData.SubjectUserName),
     TargetUserName = tostring(EventData.TargetUserName),
     MemberName = tostring(EventData.MemberName),
     ThreatName = tostring(EventData["Threat Name"]),
@@ -24,6 +25,9 @@ WindowsEvent
         and ObjectName contains @"\WinSxS\" and ObjectName endswith @"\default.aspx")
     or (Parent endswith @"\w3wp.exe"
         and Image matches regex @"(?i)\\(vbc|msbuild|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
+    or (Parent endswith @"\w3wp.exe" and Image endswith @"\notepad.exe"
+        and (trim(@" ", CommandLine) =~ "notepad.exe"
+            or trim(@" ", CommandLine) endswith @"\notepad.exe"))
     or CommandLine contains "NEMESIIS"
     or CommandLine contains "AutoGenKeys"
     or (CommandLine contains "findstr"
@@ -40,6 +44,9 @@ WindowsEvent
     or (EventID in (4698, 4702)
         and TaskName contains "UpdateIntegrity"
         and TaskContent contains "datacheck.js")
+    or (EventID in (4698, 4702)
+        and TaskName matches regex @"(?i)(^|[\\/])(WinDefUpd|WinDefUpdBoot)$"
+        and (SubjectUserName =~ "SYSTEM" or TaskContent contains "S-1-5-18"))
     or (EventID == 4720 and TargetUserName =~ "nmsadm")
     or (EventID == 4732 and MemberName matches regex @"(?i)(^|[\\,/])(?:CN=)?nmsadm(?:,|$)")
     or ThreatName in~ (
@@ -55,6 +62,9 @@ WindowsEvent
         "Exploit:Script/IISNemes.BB",
         "Exploit:Script/IISNemes.BC",
         "Exploit:Script/IISNemes.BD",
+        "Trojan:Win64/Convagent.DA!MTB",
+        "Trojan:Win64/Convagent.DB!MTB",
+        "Worm:Win32/IISNemes.A",
         "Exploit:Python/CVE-2026-145705.FA!MTB",
         "Exploit:Win32/IISMemLeak.BT",
         "Exploit:Script/IISLeak.A",
@@ -73,6 +83,10 @@ WindowsEvent
     or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]Temp[\\]kh_(of|ef)[^\\]*$")
     or (EventID == 11
+        and Image endswith @"\w3wp.exe"
+        and (tostring(EventData.TargetFilename) matches regex @"(?i)[\\]Temp[\\](nms|nn\.txt)$"
+            or tostring(EventData.TargetFilename) matches regex @"(?i)^.:[\\]Windows[\\]Temp[\\](o|e)$"))
+    or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](Temporary ASP\.NET Files|ASPNET_Cache)[\\](?:.*[\\])?preStartInitList\.web$")
 | extend Vulnerability = case(
     ThreatName == "Exploit:Python/CVE-2026-145705.FA!MTB" or ThreatId == "2147984083", "IIS2Bleed CVE-2026-145705",
@@ -81,6 +95,7 @@ WindowsEvent
         "Behavior:Win32/SuspSharePointInstance.G",
         "Behavior:Win32/SharePointLoadShell.G"), "IIS behavior; not CVE-specific",
     EventID == 5007, "NemesIIS post-exploitation lead; validate authorized Defender policy",
+    TaskName matches regex @"(?i)(^|[\\/])(WinDefUpd|WinDefUpdBoot)$", "NemesIIS Autohunt task in SYSTEM context",
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,
