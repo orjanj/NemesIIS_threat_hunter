@@ -8,6 +8,11 @@ IisNotepad = InitiatingProcessFileName =~ "w3wp.exe"
     and FileName =~ "notepad.exe"
     and (trim(@" ", ProcessCommandLine) =~ "notepad.exe"
         or trim(@" ", ProcessCommandLine) endswith @"\notepad.exe"),
+IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
+    and FileName in~ ("powershell.exe", "pwsh.exe")
+    and ProcessCommandLine matches regex @"(?i)(?:https?://)?[^/\s]+\.trycloudflare\.com[^\s]*"
+    and ProcessCommandLine matches regex @"(?i)\.txt\b"
+    and ProcessCommandLine matches regex @"(?i)(Invoke-WebRequest|iwr\b|DownloadString|WebClient)",
     KeyDiscovery = (ProcessCommandLine contains "machineKey" and ProcessCommandLine contains "findstr")
         or (ProcessCommandLine contains "AutoGenKeys" and ProcessCommandLine contains "query"),
     CloudCredentialDiscovery = ProcessCommandLine contains "findstr"
@@ -29,12 +34,13 @@ IisNotepad = InitiatingProcessFileName =~ "w3wp.exe"
     "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
     or (WorkerChild and FileName =~ "MSBuild.exe")
-    or IisNotepad
+    or IisNotepad or IisCloudflareTxt
     or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker or RansomwareDeviceHealth
 | extend HuntReason = case(KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
     WebrootSecretDiscovery, "Potential database/application secret search in IIS/webroot context; authorized audits can match",
     RansomwareDeviceHealth, "Huntress DeviceHealth ransomware MSBuild project",
+    IisCloudflareTxt, "Huntress-observed IIS PowerShell TXT download from trycloudflare.com; execution success is not established",
     CampaignMarker, "Campaign marker; authorized testing can match",
     FileName =~ "vbc.exe", "Compiler lead; normal ASP.NET compilation can match",
     FileName =~ "MSBuild.exe" and WorkerChild, "IIS worker launched MSBuild; strong compromise indicator, custom build environments can match",

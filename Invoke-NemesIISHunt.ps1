@@ -318,9 +318,10 @@ function Read-EventSource {
                     }
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
-                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD')) { 'High' } else { 'Warning' }
+                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT')) { 'High' } else { 'Warning' }
                         $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                             elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
+                            elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
                             else { 'unit42;huntress;rapid7;field-effect' }
                         Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId $sourceId
                     }
@@ -349,6 +350,9 @@ function Read-EventSource {
                     }
                     elseif ($load -and $load.Kind -eq 'ReportedDllLoad') {
                         Add-Finding 'POSSIBLE-MCBUILDER-DLL-SIDELOAD' $location "Image=$($data['Image']) ImageLoaded=$loaded; reported sample, validate DLL signature and provenance" -TimeUtc $time -SourceId 'huntress'
+                    }
+                    elseif ($load -and $load.Kind -eq 'AspNetCacheDll') {
+                        Add-Finding 'ASPNET-CACHE-DLL-LOAD' $location "Image=$($data['Image']) ImageLoaded=$loaded; correlate with preStartInitList.web changes and worker startup" -TimeUtc $time -SourceId 'unit42'
                     }
                     elseif ($load) {
                         Add-Finding 'IIS-STAGING-MODULE-LOAD' $location "Image=$($data['Image']) ImageLoaded=$loaded Signed=$($data['Signed']) Signature=$($data['Signature']) Hashes=$($data['Hashes'])" -TimeUtc $time -SourceId 'elastic-posthunt'
@@ -387,6 +391,9 @@ function Read-EventSource {
                     if ($event.Id -in @(4698, 4702) -and (Test-NemesAutohuntTaskName ([string]$data['TaskName']))) {
                         Add-Finding 'TASK-AUTOHUNT-WINDEFUPD' $location "TaskName=$($data['TaskName']); verify SYSTEM context and task action" -TimeUtc $time -SourceId 'microsoft-security-research'
                     }
+                    if ($event.Id -in @(4698, 4702) -and (Test-NemesReportedTaskName ([string]$data['TaskName']))) {
+                        Add-Finding 'TASK-REPORTED-ARTEX-NAME' $location "TaskName=$($data['TaskName']); verify task owner, action and legitimate update policy" -TimeUtc $time -SourceId 'sentinelone;field-effect'
+                    }
                     if ($event.Id -in @(4720, 4732) -and (Test-NemesAccountEvent $event.Id ([string]$data['TargetUserName']) ([string]$data['MemberName']))) {
                         Add-Finding 'ACCOUNT-NMSADM' $location "TargetUserName=$($data['TargetUserName']) MemberName=$($data['MemberName']); verify group membership and authorized accounts" -TimeUtc $time -SourceId 'unit42'
                     }
@@ -412,7 +419,10 @@ function Read-EventSource {
                         Add-Finding 'TASK-DEVICEHEALTH-RANSOMWARE' $location $text -Severity 'High' -TimeUtc $time -SourceId 'huntress'
                     }
                     foreach ($rule in @(Test-NemesRequest $text)) {
-                        if ($event.Id -eq 1309) { Add-Finding $rule $location $text -TimeUtc $time -SourceId 'coralogix;corelight' }
+                        if ($event.Id -eq 1309) {
+                            $sourceId = if ($rule -eq 'IIS-REQUEST-ASPWEBADMIN-UNICODE') { 'reversinglabs;ncsc-nl-nemesiis' } else { 'coralogix;corelight' }
+                            Add-Finding $rule $location $text -TimeUtc $time -SourceId $sourceId
+                        }
                     }
                 }
             }
@@ -493,9 +503,10 @@ Invoke-Section 'Current processes and TCP connections' {
             if ($parent.CreationDate -le $process.CreationDate) { $parentName = $parent.Name }
         }
         foreach ($rule in @(Test-NemesProcess ([string]$process.Name) $parentName ([string]$process.CommandLine))) {
-            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD')) { 'High' } else { 'Warning' }
+            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT')) { 'High' } else { 'Warning' }
             $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                 elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
+                elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
                 else { 'unit42;huntress;field-effect' }
             Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -Severity $severity -SourceId $sourceId
         }
@@ -825,7 +836,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.10'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.11'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

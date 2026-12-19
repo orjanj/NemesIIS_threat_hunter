@@ -21,6 +21,15 @@ let McbuilderLoad = DeviceImageLoadEvents
     | project Timestamp, DeviceName, Finding = "Reported mcbuilder.exe DLL load",
         Evidence = strcat(InitiatingProcessFolderPath, @"\", InitiatingProcessFileName,
             " loaded ", FolderPath, @"\", FileName), ReportId;
+let WorkerCacheDllLoad = DeviceImageLoadEvents
+    | where Timestamp between (Since .. now())
+    | where InitiatingProcessFileName =~ "w3wp.exe"
+        and FileName endswith ".dll"
+        and (FolderPath contains "Temporary ASP.NET Files"
+            or FolderPath contains @"\ASPNET_Cache")
+    | project Timestamp, DeviceName, Finding = "IIS worker loaded ASP.NET cache DLL",
+        Evidence = strcat(FolderPath, @"\", FileName,
+            "; correlate with preStartInitList.web changes and worker startup"), ReportId;
 let WorkerNetwork = DeviceNetworkEvents
     | where Timestamp between (Since .. now())
     | where InitiatingProcessFileName =~ "iisexpress_worker.exe"
@@ -28,5 +37,5 @@ let WorkerNetwork = DeviceNetworkEvents
         and RemotePort in (80, 443, 3000)
     | project Timestamp, DeviceName, Finding = "ASPNET_Cache worker network connection",
         Evidence = strcat(RemoteIP, ":", RemotePort, " ", RemoteUrl), ReportId;
-union CacheWorker, StartupRegistration, McbuilderLoad, WorkerNetwork
+union CacheWorker, StartupRegistration, McbuilderLoad, WorkerCacheDllLoad, WorkerNetwork
 | order by Timestamp asc

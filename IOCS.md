@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-18**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-19**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -25,6 +25,21 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Correlations and controls added 2026-12-19
+
+- Huntress's reported IIS-to-PowerShell Cloudflare-tunnel chain is correlated locally and in Defender/Sentinel/Splunk: `w3wp.exe` must directly launch `powershell.exe` or `pwsh.exe`, and the command line must contain a `*.trycloudflare.com` host, a `.txt` path and a download primitive. Successful in-memory execution is not established by a process match; legitimate Cloudflare tunnels can also match.
+- Huntress's `198.211.104.54`, `GET /favicon.ico`, Host `google.com`, and `Chrome-` User-Agent correlation, plus the `UpdateIntegrity`/`datacheck.js` task pair, were already represented. The local hunter and SIEM queries retain the combined conditions rather than treating each value as a standalone verdict.
+- ESET's exact threat names `Win64/Agent.MCC` and `Win64/TrojanDownloader.Agent.DRN` are documented as high-confidence vendor vocabulary. No generic ESET event-field mapping was supplied, so the repository does not claim a production-tested ESET query for them.
+- The Unit 42 `w3wp.exe -> MSBuild.exe` relation and ARTEX task names were already present. Historical Security 4698/4702 searches now explicitly report `WinComponent`, `WinUpdate` and `WinWatchdog`; legitimate update tasks remain a false-positive case.
+- SentinelOne's supplied control guidance requires Agent LSU for campaign-specific detections and Protect mode for automatic mitigation. It also confirms Chisel lateral movement toward private LDAP, Kerberos, Global Catalog and SMB services. The Chisel query remains an inferred behavior hunt.
+- CrowdStrike's guidance covers ASP.NET `.vb` and `.compiled` inspection when **On-Write Suspicious File Content Visibility** is enabled. Its `NemesIIS Patch Status dashboard` is a patch-exposure control, not a host IoC. The local hunter separately reads `.compiled` records but does not emulate CrowdStrike's platform control.
+- The PHOENIX persistence correlation now includes `w3wp.exe` loading a DLL from `Temporary ASP.NET Files` or `ASPNET_Cache`, alongside `preStartInitList.web` changes and startup of `iisexpress_worker.exe`. Each telemetry point remains an independent lead; normal ASP.NET compilation can match.
+- ReversingLabs's `38.33.137.165:21053` `/Swagger/` behavior is a combined destination/port/URI correlation. The IP and exact Cobalt Strike URLs were already in the register; `38.33.137.28` is omitted because it is unverified.
+- The combined WinSxS, `aspnet_webadmin`, and URL-decoded/decoded U+201C, U+201D or U+2028 marker shape is implemented as a request lead. Unicode characters alone can be legitimate.
+- NCSC-NL's confirmation of Microsoft-registered IIS2Bleed exploitation is retained as separate CVE-2026-145705 context and does not merge that vulnerability into the NemesIIS register.
+
+The register still contains **862 unique values**.
 
 ## Indicators and detections added 2026-12-18
 

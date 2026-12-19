@@ -22,7 +22,14 @@ let PythonRpc = Events
     | extend IocType = "behavior", IocValue = Host, IocRole = "public-rpc-correlation",
         Confidence = "correlation", SourceId = "n-able",
         Context = "Legitimate Ethereum RPC service; correlate embedded Python origin and NemesIIS process ancestry; do not block generally";
-union IoCMatches, PythonRpc
+let SwaggerCobaltStrike = Events
+    | where RemoteIP == "38.33.137.165"
+        and RemotePort == 21053
+        and RemoteUrl matches regex @"(?i)(^|/)Swagger/"
+    | extend IocType = "network-correlation", IocValue = strcat(RemoteIP, ":", RemotePort),
+        IocRole = "cobalt-strike-c2", Confidence = "reported-malicious", SourceId = "reversinglabs",
+        Context = "Sandbox-confirmed malware communication; isolated legitimate Swagger-like traffic can match without IP and port";
+union IoCMatches, PythonRpc, SwaggerCobaltStrike
 | project Timestamp, DeviceName, InitiatingProcessFileName,
     InitiatingProcessCommandLine, RemoteIP, RemotePort, RemoteUrl,
     IocType, IocValue, IocRole, Confidence, SourceId, Context, ReportId

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11 - 2026-12-19
+
+- Added local and SIEM correlations for IIS-started PowerShell/PowerShell 7 downloading a `.txt` from a `*.trycloudflare.com` tunnel, the combined WinSxS/`aspnet_webadmin`/Unicode request shape, historical `WinComponent`/`WinUpdate`/`WinWatchdog` task events, and `w3wp.exe` loading DLLs from ASP.NET compilation/startup cache paths.
+- Added the ReversingLabs `38.33.137.165:21053` `/Swagger/` Cobalt Strike network correlation. The existing IP and full URLs remain deduplicated; the unverified `38.33.137.28` lead is not imported.
+- Documented the December 18-19 ESET, SentinelOne, CrowdStrike and NCSC-NL detections and controls: exact ESET threat names, Agent LSU/Protect requirements, Falcon ASP.NET compilation-content controls, Chisel lateral-movement context, IIS2Bleed exploitation confirmation and the Falcon patch-status dashboard. These vendor controls are not represented as host indicators.
+- The indicator register remains at 862 unique values because the verified address, C2 URLs, task names and host artifacts were already present.
+
 ## 1.10 - 2026-12-18
 
 - Added 24 new network, hash, User-Agent, task and TEMP-artifact values from Microsoft, AhnLab, Sophos, ReversingLabs and COGNNA. Existing values were deduplicated, and the incorrect Rapid7 `67.220.7.79` row was removed in favor of the already represented `67.220.72.79`.
