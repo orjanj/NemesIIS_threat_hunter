@@ -137,13 +137,17 @@ function Test-NemesRequest {
     $normalized = ConvertFrom-NemesUrlEncoding $Text
     $traversal = $normalized -match '[/\\]\.{3,}[/\\]'
     $winsxs = $normalized -match '(?i)windows[/\\]winsxs[/\\].*default\.aspx'
+    $aspnetWebAdmin = $normalized -match '(?i)aspnet_webadmin'
     $quote = $normalized -match '[\u201c\u201d\uff02]'
     $separator = $normalized -match '\u2028'
     $vb = $normalized -match '(?i)(shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell|reflection\.assembly|assembly\.load(file)?\b)'
     # Cookieless token such as /(X(A))/ followed by a '..' segment directly before '?' (stale query pointer).
     $cookieless = $normalized -match '(?i)/\([a-z]\([^)]*\)\)/'
     $staleQuery = $normalized -match '[/\\]\.\.\?'
-    if (($traversal -or $winsxs) -and (($quote -and $separator) -or $vb)) {
+    if ($winsxs -and $aspnetWebAdmin -and ($quote -or $separator)) {
+        'IIS-REQUEST-ASPWEBADMIN-UNICODE'
+    }
+    elseif (($traversal -or $winsxs) -and (($quote -and $separator) -or $vb)) {
         'IIS-REQUEST-INJECTION'
     }
     elseif ($winsxs -or ($traversal -and ($quote -or $separator))) {
@@ -185,6 +189,12 @@ function Test-NemesAutohuntTaskName {
     return $name -in @('WinDefUpd', 'WinDefUpdBoot')
 }
 
+function Test-NemesReportedTaskName {
+    param([AllowEmptyString()][string]$TaskName)
+    $name = $TaskName -replace '^.*[\\/]', ''
+    return $name -in @('WinComponent', 'WinUpdate', 'WinWatchdog')
+}
+
 function Test-NemesAccountEvent {
     param([int]$EventId, [AllowEmptyString()][string]$TargetUserName, [AllowEmptyString()][string]$MemberName)
     return ($EventId -eq 4720 -and $TargetUserName -ieq 'nmsadm') -or
@@ -203,6 +213,12 @@ function Test-NemesProcess {
     if ($parent -ieq 'w3wp.exe') {
         if ($name -ieq 'vbc.exe') { 'IIS-VB-COMPILER' }
         elseif ($name -ieq 'msbuild.exe') { 'IIS-MSBUILD-CHILD' }
+        elseif ($name -in @('powershell.exe', 'pwsh.exe') -and
+            $CommandLine -match '(?i)(?:https?://)?[^/\s]+\.trycloudflare\.com[^\s]*' -and
+            $CommandLine -match '(?i)\.txt\b' -and
+            $CommandLine -match '(?i)(Invoke-WebRequest|iwr\b|DownloadString|WebClient)') {
+            'IIS-POWERSHELL-CLOUDFLARE-TXT'
+        }
         elseif ($name -ieq 'notepad.exe' -and
             ($CommandLine.Trim() -eq '' -or $CommandLine -match '^(?i)\s*"?(?:[A-Za-z]:\\[^"]*[\\/])?notepad\.exe"?\s*$')) {
             'IIS-NOTEPAD-CHILD'
@@ -394,6 +410,7 @@ function Read-NemesW3CLog {
             foreach ($rule in @(Test-NemesRequest $request)) {
                 $requestRules.Add($rule)
                 $sourceId = switch ($rule) {
+                    'IIS-REQUEST-ASPWEBADMIN-UNICODE' { 'reversinglabs;ncsc-nl-nemesiis' }
                     'IIS-WEBSHELL-REQUEST' { 'socradar' }
                     'IIS-CLIENTWEBSERVIC-PROBE' { 'field-effect' }
                     'IIS-ASPZ-EXTENSION-PROBE' { 'field-effect' }
@@ -401,6 +418,7 @@ function Read-NemesW3CLog {
                 }
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
+                    Severity = $(if ($rule -eq 'IIS-REQUEST-ASPWEBADMIN-UNICODE') { 'High' } else { 'Warning' })
                     Evidence = $line; Indicator = ''; SourceId = $sourceId
                 }
             }
@@ -705,6 +723,9 @@ function Test-NemesImageLoad {
     if ($ImageLoaded -match '(?i)[\\/]Temporary ASP\.NET Files[\\/].*[\\/](App_Web_[^\\/]+?)(\.dll)?$') {
         [pscustomobject]@{ Kind = 'AppWeb'; Assembly = $Matches[1] }
     }
+    elseif ($ImageLoaded -match '(?i)(Temporary ASP\.NET Files|ASPNET_Cache)[\\/].*\.dll$') {
+        [pscustomobject]@{ Kind = 'AspNetCacheDll'; Assembly = '' }
+    }
     elseif ($ImageLoaded -match '(?i)^[a-z]:\\(Users\\Public|Windows\\Temp|ProgramData\\(?!Microsoft\\)|Users\\[^\\]+\\AppData\\Local\\Temp)\\') {
         # Modules loaded by the IIS worker from user-writable staging directories.
         [pscustomobject]@{ Kind = 'StagingDirectory'; Assembly = '' }
@@ -733,7 +754,7 @@ function ConvertTo-NemesCsvSafeRecord {
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
-    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

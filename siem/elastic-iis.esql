@@ -19,6 +19,11 @@ FROM logs-iis.access-*
       AND request RLIKE ".*[\u201c\u201d\u2028].*"
     )
     OR (
+      request LIKE "*windows/winsxs/*default.aspx*"
+      AND request LIKE "*aspnet_webadmin*"
+      AND request RLIKE ".*[\u201c\u201d\u2028].*"
+    )
+    OR (
       http.request.method == "GET"
       AND TO_LOWER(url.path) == "/favicon.ico"
       AND TO_LOWER(url.domain) == "google.com"

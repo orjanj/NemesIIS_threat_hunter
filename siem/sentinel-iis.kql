@@ -19,6 +19,10 @@ W3CIISLog
     AutohuntClient = csUserAgent =~ "autohunt/1.0" and csHost =~ "x.trustx.cc",
     MozillaUnicodePath = csUserAgent =~ "Mozilla/5.0"
         and Request matches regex @"[\x{201c}\x{201d}\x{2028}]",
+    AspWebAdminUnicode = Request contains "windows/winsxs/"
+        and Request contains "default.aspx"
+        and Request contains "aspnet_webadmin"
+        and Request matches regex @"[\x{201c}\x{201d}\x{2028}]",
     RansomwareBeacon = csMethod =~ "GET" and csUriStem =~ "/favicon.ico"
         and csHost =~ "google.com" and csUserAgent startswith "Chrome-",
     WebshellCommand = (Request matches regex @"[?&]p=" and Request matches regex @"[?&]c=(whoami|host|mk)(&|$)")
@@ -52,10 +56,11 @@ W3CIISLog
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
     or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
     or RansomwareBeacon or VtiWebshell or ClientWebServicProbe or AspzProbe
-    or AutohuntClient or MozillaUnicodePath
+    or AutohuntClient or MozillaUnicodePath or AspWebAdminUnicode
     or isnotempty(XCmd) or isnotempty(XAtouxl) or isnotempty(XTraceId)
     or HasReportedCustomHeader
 | extend HuntReason = case(
+    AspWebAdminUnicode, "NemesIIS WinSxS plus aspnet_webadmin and Unicode marker request; isolated Unicode traffic can be legitimate",
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     AutohuntClient, "Microsoft-reported Autohunt client and reporting host correlation",
     MozillaUnicodePath, "PoC-verified Mozilla/5.0 plus Unicode quote/line-separator path; authorized scanners can match",
