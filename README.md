@@ -7,6 +7,16 @@ Local, non-remediating **PowerShell** hunting for **CVE-2026-142748 (NemesIIS)**
 
 Public reporting reviewed: **19 December 2026**. This is a point-in-time defensive tool, not a vulnerability scanner or a compromise verdict.
 
+## Versioning
+
+Releases use `x.y.z` semantics:
+
+- `x` is reserved for major changes to the project's scope or compatibility.
+- `y` increments when the release adds new indicators, including network, file, task, header, malware-name or correlation values.
+- `z` increments for releases without new indicators, such as documentation, detection-logic, compatibility or maintenance changes.
+
+When `z` is zero, the project may display the version without the trailing zero, for example `1.12` rather than `1.12.0`.
+
 ## Quick start
 
 Copy this repository's script, module and `indicators` directory to an administrator-only directory on the server (see [Secure placement](#secure-placement)). Open **64-bit Windows PowerShell 5.1 or PowerShell 7** as administrator, following your organization's script-signing/execution policy.

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.11.1 - 2026-12-19
+## 1.12 - 2026-12-19
 
 - Added Sophos `Troj/ASPShel-AH`, `Troj/FleetAg-A`, `ATK/RevSocks-D` and `CXmal/KillAV-HU` threat-name indicators, while documenting IPS `67595` and Endpoint IPS `2313414` as vendor controls rather than host indicators.
 - Added Field Effect correlations for hexadecimal `X-NemesIIS` request values, `X-Marker: PWNED-...` response values and distributed `/owa/` scanning from `143.244.55.0/24`. The CIDR is a correlation-only range and is not recommended for general blocking.

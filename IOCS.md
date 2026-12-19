@@ -48,7 +48,7 @@ The register now contains **868 unique values**.
 - The combined WinSxS, `aspnet_webadmin`, and URL-decoded/decoded U+201C, U+201D or U+2028 marker shape is implemented as a request lead. Unicode characters alone can be legitimate.
 - NCSC-NL's confirmation of Microsoft-registered IIS2Bleed exploitation is retained as separate CVE-2026-145705 context and does not merge that vulnerability into the NemesIIS register.
 
-The register at that point contained **862 unique values**; the later 1.11.1 update above adds the new CIDR, threat names and response prefix.
+The register at that point contained **862 unique values**; the later 1.12 update above adds the new CIDR, threat names and response prefix.
 
 ## Indicators and detections added 2026-12-18
 
