@@ -518,6 +518,11 @@ Invoke-Section 'Current processes and TCP connections' {
         foreach ($ioc in @($indicators | Where-Object { $_.type -eq 'ipv4' -and $_.value -eq $ip })) {
             Add-Finding 'TCP-REPORTED-IP' "PID $($connection.OwningProcess)" "$($connection.LocalAddress):$($connection.LocalPort) -> $ip`:$($connection.RemotePort) State=$($connection.State)" -Indicator $ioc.value -SourceId $ioc.source_id
         }
+        foreach ($ioc in @($indicators | Where-Object {
+                    $_.type -eq 'ipv4_cidr' -and (Test-NemesIpv4InCidr $ip $_.value)
+                })) {
+            Add-Finding 'TCP-REPORTED-CIDR' "PID $($connection.OwningProcess)" "$($connection.LocalAddress):$($connection.LocalPort) -> $ip`:$($connection.RemotePort) State=$($connection.State); network-range correlation only" -Indicator $ioc.value -SourceId $ioc.source_id
+        }
     }
 }
 
@@ -836,7 +841,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.11'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.11.1'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

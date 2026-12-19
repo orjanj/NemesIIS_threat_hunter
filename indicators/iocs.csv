@@ -861,3 +861,9 @@ filepath,C:\Windows\Temp\o,temporary-artifact,correlation,cognna,Exact reported 
 filepath,C:\Windows\Temp\e,temporary-artifact,correlation,cognna,Exact reported artifact; generic filename requires IIS process correlation
 task,WinDefUpd,persistence,correlation,microsoft-security-research,Autohunt scheduled task; validate owner principal and task action
 task,WinDefUpdBoot,persistence,correlation,microsoft-security-research,Autohunt scheduled task; validate owner principal and task action
+ipv4_cidr,143.244.55.0/24,distributed-scanner,correlation,field-effect,Observed distributed scanning of /owa/ since 2026-12-13; network-range correlation only and not a general blocking recommendation
+marker,Troj/ASPShel-AH,malware-detection,reported-malicious,sophos,Exact Sophos threat name reported in NemesIIS activity
+marker,Troj/FleetAg-A,malware-detection,reported-malicious,sophos,Exact Sophos threat name reported in NemesIIS activity
+marker,ATK/RevSocks-D,malware-detection,reported-malicious,sophos,Exact Sophos threat name reported in NemesIIS activity
+marker,CXmal/KillAV-HU,malware-detection,reported-malicious,sophos,Exact Sophos threat name reported in NemesIIS activity
+marker,PWNED-,proof-of-execution-prefix,correlation,field-effect,Response X-Marker prefix observed in intended attack-response logic; successful execution was not confirmed

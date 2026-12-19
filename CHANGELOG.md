@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.1 - 2026-12-19
+
+- Added Sophos `Troj/ASPShel-AH`, `Troj/FleetAg-A`, `ATK/RevSocks-D` and `CXmal/KillAV-HU` threat-name indicators, while documenting IPS `67595` and Endpoint IPS `2313414` as vendor controls rather than host indicators.
+- Added Field Effect correlations for hexadecimal `X-NemesIIS` request values, `X-Marker: PWNED-...` response values and distributed `/owa/` scanning from `143.244.55.0/24`. The CIDR is a correlation-only range and is not recommended for general blocking.
+- Added validated `ipv4_cidr` register support and local TCP/W3C correlation. The register now contains 868 unique values.
+
 ## 1.11 - 2026-12-19
 
 - Added local and SIEM correlations for IIS-started PowerShell/PowerShell 7 downloading a `.txt` from a `*.trycloudflare.com` tunnel, the combined WinSxS/`aspnet_webadmin`/Unicode request shape, historical `WinComponent`/`WinUpdate`/`WinWatchdog` task events, and `w3wp.exe` loading DLLs from ASP.NET compilation/startup cache paths.
