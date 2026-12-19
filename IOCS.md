@@ -10,7 +10,7 @@ CSV columns:
 
 | Column | Meaning |
 | --- | --- |
-| `type` | `ipv4`, `domain`, `url`, `sha256`, `sha1`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent`, `extension`, `mutex`, `directory_pattern`, `filename_pattern` |
+| `type` | `ipv4`, `ipv4_cidr`, `domain`, `url`, `sha256`, `sha1`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent`, `extension`, `mutex`, `directory_pattern`, `filename_pattern` |
 | `value` | Literal refanged value, or one of the documented narrow `*` patterns |
 | `role` | Publisher-reported role or correlation purpose |
 | `confidence` | Interpretation category below, not a numerical certainty score |
@@ -26,6 +26,15 @@ Categories:
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
+## Correlations and detections added 2026-12-19 12:46
+
+- Sophos IPS signature `67595` is also represented in existing Talos/Snort control documentation, and Endpoint IPS signature `2313414` is documented as a vendor-confirmed control. Their numeric values are not imported as host indicators. Exact Sophos malware names `Troj/ASPShel-AH`, `Troj/FleetAg-A`, `ATK/RevSocks-D` and `CXmal/KillAV-HU` are imported as `marker` values.
+- Field Effect's `X-NemesIIS` request-header behavior is narrowed locally and in Sentinel to hexadecimal values. Existing generic header-name matching remains available for forensic text, but the behavioral rule requires a valid hexadecimal value and can still match authorized security scanners.
+- The response-header correlation requires `X-Marker` to begin with `PWNED-`. It is retained as `Warning`/medium-confidence because the report describes intended response logic rather than confirmed successful execution.
+- `143.244.55.0/24` is stored as the validated `ipv4_cidr` type. Local hunting combines membership with `/owa/` request paths and reports active connections as range correlation. It is not used as a blanket blocklist subnet; two exact addresses from that range remain separately attributed to AhnLab.
+
+The register now contains **868 unique values**.
+
 ## Correlations and controls added 2026-12-19
 
 - Huntress's reported IIS-to-PowerShell Cloudflare-tunnel chain is correlated locally and in Defender/Sentinel/Splunk: `w3wp.exe` must directly launch `powershell.exe` or `pwsh.exe`, and the command line must contain a `*.trycloudflare.com` host, a `.txt` path and a download primitive. Successful in-memory execution is not established by a process match; legitimate Cloudflare tunnels can also match.
@@ -39,7 +48,7 @@ The register stores one row per type/value, selecting a specific source rather t
 - The combined WinSxS, `aspnet_webadmin`, and URL-decoded/decoded U+201C, U+201D or U+2028 marker shape is implemented as a request lead. Unicode characters alone can be legitimate.
 - NCSC-NL's confirmation of Microsoft-registered IIS2Bleed exploitation is retained as separate CVE-2026-145705 context and does not merge that vulnerability into the NemesIIS register.
 
-The register still contains **862 unique values**.
+The register at that point contained **862 unique values**; the later 1.11.1 update above adds the new CIDR, threat names and response prefix.
 
 ## Indicators and detections added 2026-12-18
 

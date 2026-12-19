@@ -12,7 +12,7 @@ function Import-NemesIndicators {
                 throw "Missing indicator column/value: $column"
             }
         }
-        if ($row.type -notin @('ipv4', 'domain', 'url', 'sha256', 'sha1', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent',
+        if ($row.type -notin @('ipv4', 'ipv4_cidr', 'domain', 'url', 'sha256', 'sha1', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent',
                 'extension', 'mutex', 'directory_pattern', 'filename_pattern')) {
             throw "Unsupported indicator type: $($row.type)"
         }
@@ -41,6 +41,19 @@ function Import-NemesIndicators {
                 -not [System.Net.IPAddress]::TryParse($row.value, [ref]$address) -or
                 $address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
                 throw "Invalid IPv4: $($row.value)"
+            }
+        }
+        if ($row.type -eq 'ipv4_cidr') {
+            $parts = $row.value -split '/', 2
+            $address = $null
+            $prefix = 0
+            if ($parts.Count -ne 2 -or
+                $parts[0] -notmatch '^\d{1,3}(\.\d{1,3}){3}$' -or
+                -not [System.Net.IPAddress]::TryParse($parts[0], [ref]$address) -or
+                $address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
+                -not [int]::TryParse($parts[1], [ref]$prefix) -or
+                $prefix -lt 0 -or $prefix -gt 32) {
+                throw "Invalid IPv4 CIDR: $($row.value)"
             }
         }
         if ($row.confidence -notin @('correlation', 'scanner', 'reported-malicious', 'legitimate-binary')) {
@@ -130,6 +143,37 @@ function Find-NemesTextIndicator {
             }
         }
     }
+}
+
+function Test-NemesIpv4InCidr {
+    param([AllowEmptyString()][string]$Address, [Parameter(Mandatory)][string]$Cidr)
+    $ip = $null
+    if (-not [System.Net.IPAddress]::TryParse($Address, [ref]$ip) -or
+        $ip.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
+        return $false
+    }
+    $parts = $Cidr -split '/', 2
+    $network = $null
+    $prefix = 0
+    if ($parts.Count -ne 2 -or
+        -not [System.Net.IPAddress]::TryParse($parts[0], [ref]$network) -or
+        $network.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
+        -not [int]::TryParse($parts[1], [ref]$prefix) -or
+        $prefix -lt 0 -or $prefix -gt 32) {
+        return $false
+    }
+    $ipBytes = $ip.GetAddressBytes()
+    $networkBytes = $network.GetAddressBytes()
+    $fullBytes = [int][math]::Floor($prefix / 8)
+    for ($i = 0; $i -lt $fullBytes; $i++) {
+        if ($ipBytes[$i] -ne $networkBytes[$i]) { return $false }
+    }
+    $remainingBits = $prefix % 8
+    if ($remainingBits -gt 0) {
+        $mask = 0xff -shl (8 - $remainingBits)
+        if (($ipBytes[$fullBytes] -band $mask) -ne ($networkBytes[$fullBytes] -band $mask)) { return $false }
+    }
+    return $true
 }
 
 function Test-NemesRequest {
@@ -433,6 +477,15 @@ function Read-NemesW3CLog {
             $stem = if ($row.ContainsKey('cs-uri-stem')) { $row['cs-uri-stem'] } else { '' }
             $hostName = if ($row.ContainsKey('cs(Host)')) { $row['cs(Host)'] } elseif ($row.ContainsKey('cs-host')) { $row['cs-host'] } else { '' }
             $userAgent = if ($row.ContainsKey('cs(User-Agent)')) { $row['cs(User-Agent)'] } elseif ($row.ContainsKey('cs-user-agent')) { $row['cs-user-agent'] } else { '' }
+            $clientIp = if ($row.ContainsKey('c-ip')) { $row['c-ip'] } else { '' }
+            if ($stem -match '(?i)^/owa(?:/|$|\?)' -and
+                (Test-NemesIpv4InCidr $clientIp '143.244.55.0/24')) {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-OWA-SCANNER-CIDR'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'High'
+                    Evidence = $line; Indicator = "143.244.55.0/24 -> $stem"; SourceId = 'field-effect'
+                }
+            }
             if ($userAgent -ieq 'Mozilla/5.0' -and
                 (ConvertFrom-NemesUrlEncoding $request) -match '[\u201C\u201D\u2028]') {
                 [pscustomobject]@{
@@ -489,10 +542,31 @@ function Read-NemesW3CLog {
                     Evidence = $line; Indicator = "X-ATOUXL=$xAtouxl"; SourceId = 'unit42'
                 }
             }
+            $xNemesIis = ''
+            foreach ($headerField in @('cs(X-NemesIIS)', 'cs-x-nemesiis', 'X-NemesIIS')) {
+                if ($row.ContainsKey($headerField)) { $xNemesIis = $row[$headerField]; break }
+            }
+            if ($xNemesIis -and $xNemesIis -ne '-' -and $xNemesIis -match '^(?i)[0-9a-f]+$') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-X-NEMESIIS-HEX-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'High'
+                    Evidence = $line; Indicator = "X-NemesIIS=$xNemesIis"; SourceId = 'field-effect'
+                }
+            }
+            $xMarker = ''
+            foreach ($headerField in @('sc(X-Marker)', 'sc-x-marker', 'X-Marker')) {
+                if ($row.ContainsKey($headerField)) { $xMarker = $row[$headerField]; break }
+            }
+            if ($xMarker -and $xMarker -match '^(?i)PWNED-') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'HTTP-X-MARKER-PWNED-RESPONSE'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'Warning'
+                    Evidence = $line; Indicator = "X-Marker=$xMarker"; SourceId = 'field-effect'
+                }
+            }
             foreach ($header in @(
                     @{ Name = 'X-C'; SourceId = 'field-effect' },
                     @{ Name = 'X-NT'; SourceId = 'field-effect' },
-                    @{ Name = 'X-NemesIIS'; SourceId = 'socradar' },
                     @{ Name = 'X-BEEWOS'; SourceId = 'unit42' },
                     @{ Name = 'X-XPRKPD'; SourceId = 'unit42' },
                     @{ Name = 'X-JBWHIR'; SourceId = 'unit42' })) {
@@ -753,6 +827,7 @@ function ConvertTo-NemesCsvSafeRecord {
 }
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
+    Test-NemesIpv4InCidr,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
     Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,

@@ -47,11 +47,20 @@ ipv4,999.1.2.3,c2,reported-malicious,test,Invalid address
     Assert-Throws { Import-NemesIndicators $invalid } 'Reject invalid IP address'
     @'
 type,value,role,confidence,source_id,context
+ipv4_cidr,143.244.55.0/33,scanner,correlation,test,Invalid prefix
+'@ | Set-Content $invalid
+    Assert-Throws { Import-NemesIndicators $invalid } 'Reject invalid IPv4 CIDR prefix'
+    @'
+type,value,role,confidence,source_id,context
 filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported wildcard
 '@ | Set-Content $invalid
     Assert-Throws { Import-NemesIndicators $invalid } 'Reject complex indicator patterns'
     Assert-True (@(Find-NemesTextIndicator 'x38.33.137.165 138.33.137.165 38.33.137.1650' $iocs).Count -eq 0) 'IP token boundaries'
     Assert-True (@(Find-NemesTextIndicator 'http://38.33.137.165:21053/' $iocs).value -contains '38.33.137.165') 'IP followed by port'
+    Assert-True (Test-NemesIpv4InCidr '143.244.55.21' '143.244.55.0/24') 'IPv4 is inside reported CIDR'
+    Assert-True (Test-NemesIpv4InCidr '143.244.55.255' '143.244.55.128/25') 'IPv4 honors CIDR boundary'
+    Assert-True (-not (Test-NemesIpv4InCidr '143.244.54.255' '143.244.55.0/24')) 'IPv4 outside reported CIDR'
+    Assert-True (-not (Test-NemesIpv4InCidr 'not-an-ip' '143.244.55.0/24')) 'Invalid IPv4 does not match CIDR'
     Assert-True (@(Find-NemesTextIndicator 'not888317.xyz 888317.xyz.evil' $iocs).Count -eq 0) 'Domain token boundaries'
     Assert-True (@(Find-NemesTextIndicator 'https://888317.xyz/path' $iocs).value -contains '888317.xyz') 'Domain in URL'
     Assert-True (@(Find-NemesTextIndicator 'https://filebin.net/unrelated/test.ps1' $iocs).Count -eq 0) 'Do not flag shared hosting provider'
@@ -217,6 +226,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'X-Trace-Id: 8620796c23fe3517f5235d17db347aff' $iocs | Where-Object source_id -eq 'benyoung-iis2bleed').Count -eq 1) 'Ben Young X-Trace-Id marker'
     Assert-True (@(Find-NemesTextIndicator '6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819 DBA6791F415DADE18738C9F5211EE8E3397ED601DDFF13B65CD9270FE61200EC' $iocs |
             Where-Object { $_.type -eq 'sha256' -and $_.source_id -eq 'benyoung-iis2bleed' }).Count -eq 2) 'Ben Young IIS2Bleed-related evidence hashes'
+    Assert-True (@(Find-NemesTextIndicator 'Troj/ASPShel-AH Troj/FleetAg-A ATK/RevSocks-D CXmal/KillAV-HU' $iocs |
+            Where-Object { $_.type -eq 'marker' -and $_.source_id -eq 'sophos' }).Count -eq 4) 'Sophos exact threat names'
+    Assert-True (@(Find-NemesTextIndicator 'X-Marker: PWNED-abc123' $iocs |
+            Where-Object { $_.type -eq 'marker' -and $_.value -eq 'PWNED-' }).Count -eq 1) 'Field Effect PWNED response prefix'
     Assert-True (@(Find-NemesTextIndicator 'sources 189.24.66.66 and 95.135.181.100' $iocs |
             Where-Object { $_.type -eq 'ipv4' -and $_.source_id -eq 'honeylabs' }).Count -eq 2) 'HoneyLabs sensor source addresses'
     $data = ConvertFrom-NemesEventXml '<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><EventData><Data Name="NewProcessName">C:\Windows\cmd.exe</Data><Data Name="CommandLine">a&amp;b</Data><Data Name="ParentProcessName">w3wp.exe</Data></EventData></Event>'
@@ -246,12 +259,30 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $headerHits = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-X-ATOUXL-REQUEST')
     Assert-True ($headerHits.Count -eq 1 -and $headerHits[0].Indicator -eq 'X-ATOUXL=distribution-marker') 'Unit 42 X-ATOUXL custom header'
     @(
-        '#Fields: date time cs-uri-stem cs-uri-query c-ip cs(X-C) cs(X-NT) cs(X-NemesIIS) cs(X-BEEWOS) cs(X-XPRKPD) cs(X-JBWHIR)'
-        '2026-12-09 03:01:00 /site/page.aspx - 192.0.2.1 a b c d e f'
+        '#Fields: date time cs-uri-stem cs-uri-query c-ip cs(X-C) cs(X-NT) cs(X-NemesIIS) cs(X-BEEWOS) cs(X-XPRKPD) cs(X-JBWHIR) sc(X-Marker)'
+        '2026-12-09 03:01:00 /site/page.aspx - 192.0.2.1 a b deadbeef d e f PWNED-test'
     ) | Set-Content $headerLog -Encoding UTF8
-    $reportedHeaders = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-REPORTED-CUSTOM-HEADER')
-    Assert-True ($reportedHeaders.Count -eq 6) 'Reported Field Effect, SOCRadar and Unit 42 custom headers'
-    Assert-True (($reportedHeaders.Indicator -join ' ') -match 'X-C=a' -and ($reportedHeaders.Indicator -join ' ') -match 'X-JBWHIR=f') 'Custom header names and values retained'
+    $allHeaderHits = @(Read-NemesW3CLog $headerLog $since $until $iocs |
+        Where-Object Rule -in @('IIS-REPORTED-CUSTOM-HEADER', 'IIS-X-NEMESIIS-HEX-REQUEST', 'HTTP-X-MARKER-PWNED-RESPONSE'))
+    Assert-True ($allHeaderHits.Count -eq 7) 'Reported Field Effect, SOCRadar and Unit 42 custom headers'
+    Assert-True (($allHeaderHits.Indicator -join ' ') -match 'X-C=a' -and ($allHeaderHits.Indicator -join ' ') -match 'X-JBWHIR=f') 'Custom header names and values retained'
+    Assert-True (($allHeaderHits | Where-Object Rule -eq 'IIS-X-NEMESIIS-HEX-REQUEST').Count -eq 1) 'X-NemesIIS requires a hexadecimal request value'
+    $pwned = @($allHeaderHits | Where-Object Rule -eq 'HTTP-X-MARKER-PWNED-RESPONSE')
+    Assert-True ($pwned.Count -eq 1 -and $pwned[0].Severity -eq 'Warning') 'PWNED- response marker is a medium-confidence correlation'
+    @(
+        '#Fields: date time cs-uri-stem cs-uri-query c-ip cs(X-NemesIIS) sc(X-Marker)'
+        '2026-12-09 03:02:00 /site/page.aspx - 192.0.2.1 not-hex OK'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $invalidHeaderValues = @(Read-NemesW3CLog $headerLog $since $until $iocs |
+        Where-Object Rule -in @('IIS-X-NEMESIIS-HEX-REQUEST', 'HTTP-X-MARKER-PWNED-RESPONSE'))
+    Assert-True ($invalidHeaderValues.Count -eq 0) 'Special headers require the reported hexadecimal and PWNED- value shapes'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query sc-status'
+        '2026-12-09 03:03:00 143.244.55.21 GET /owa/ - 404'
+        '2026-12-09 03:03:01 143.244.56.21 GET /owa/ - 404'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $owaScan = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-OWA-SCANNER-CIDR')
+    Assert-True ($owaScan.Count -eq 1 -and $owaScan[0].Severity -eq 'High') 'Reported CIDR only matches /owa/ scanning from the subnet'
     @(
         '#Fields: date time cs-uri-stem cs-uri-query c-ip sc-status'
         '2026-12-09 03:02:00 /ClientWebServic/ - 192.0.2.1 404'
