@@ -266,7 +266,7 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
         Where-Object Rule -in @('IIS-REPORTED-CUSTOM-HEADER', 'IIS-X-NEMESIIS-HEX-REQUEST', 'HTTP-X-MARKER-PWNED-RESPONSE'))
     Assert-True ($allHeaderHits.Count -eq 7) 'Reported Field Effect, SOCRadar and Unit 42 custom headers'
     Assert-True (($allHeaderHits.Indicator -join ' ') -match 'X-C=a' -and ($allHeaderHits.Indicator -join ' ') -match 'X-JBWHIR=f') 'Custom header names and values retained'
-    Assert-True (($allHeaderHits | Where-Object Rule -eq 'IIS-X-NEMESIIS-HEX-REQUEST').Count -eq 1) 'X-NemesIIS requires a hexadecimal request value'
+    Assert-True (@($allHeaderHits | Where-Object Rule -eq 'IIS-X-NEMESIIS-HEX-REQUEST').Count -eq 1) 'X-NemesIIS requires a hexadecimal request value'
     $pwned = @($allHeaderHits | Where-Object Rule -eq 'HTTP-X-MARKER-PWNED-RESPONSE')
     Assert-True ($pwned.Count -eq 1 -and $pwned[0].Severity -eq 'Warning') 'PWNED- response marker is a medium-confidence correlation'
     @(
