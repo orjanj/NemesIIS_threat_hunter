@@ -53,6 +53,9 @@ WindowsEvent
         and TaskName matches regex @"(?i)(^|[\\/])(WinDefUpd|WinDefUpdBoot)$"
         and (SubjectUserName =~ "SYSTEM" or TaskContent contains "S-1-5-18"))
     or (EventID in (4698, 4702)
+        and TaskName matches regex @"(?i)(^|[\\/])MicrosoftEdgeUpdateTask[0-9a-f]{4}$"
+        and TaskContent contains "run.cmd")
+    or (EventID in (4698, 4702)
         and TaskName matches regex @"(?i)(^|[\\/])(WinComponent|WinUpdate|WinWatchdog)$")
     or (EventID == 4720 and TargetUserName =~ "nmsadm")
     or (EventID == 4732 and MemberName matches regex @"(?i)(^|[\\,/])(?:CN=)?nmsadm(?:,|$)")
@@ -94,6 +97,9 @@ WindowsEvent
         and (tostring(EventData.TargetFilename) matches regex @"(?i)[\\]Temp[\\](nms|nn\.txt)$"
             or tostring(EventData.TargetFilename) matches regex @"(?i)^.:[\\]Windows[\\]Temp[\\](o|e)$"))
     or (EventID == 11
+        and Image endswith @"\w3wp.exe"
+        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]inetpub[\\]wwwroot[\\](?:.*[\\])?nms[0-9a-f]+\.txt$")
+    or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](Temporary ASP\.NET Files|ASPNET_Cache)[\\](?:.*[\\])?preStartInitList\.web$")
     or (EventID == 7
         and Image endswith @"\w3wp.exe"
@@ -106,6 +112,7 @@ WindowsEvent
         "Behavior:Win32/SharePointLoadShell.G"), "IIS behavior; not CVE-specific",
     EventID == 5007, "NemesIIS post-exploitation lead; validate authorized Defender policy",
     TaskName matches regex @"(?i)(^|[\\/])(WinDefUpd|WinDefUpdBoot)$", "NemesIIS Autohunt task in SYSTEM context",
+    TaskName matches regex @"(?i)(^|[\\/])MicrosoftEdgeUpdateTask[0-9a-f]{4}$", "NemesIIS EdgeUpdate task with run.cmd; validate legitimate Edge update policy",
     TaskName matches regex @"(?i)(^|[\\/])(WinComponent|WinUpdate|WinWatchdog)$", "NemesIIS ARTEX persistence task; validate legitimate updates",
     Parent endswith @"\w3wp.exe"
         and Image matches regex @"(?i)\\(powershell|pwsh)\.exe$"
@@ -113,6 +120,9 @@ WindowsEvent
         and CommandLine matches regex @"(?i)\.txt\b"
         and CommandLine matches regex @"(?i)(Invoke-WebRequest|iwr\b|DownloadString|WebClient)",
         "NemesIIS IIS-to-PowerShell Cloudflare TXT download attempt; execution is unconfirmed",
+    Parent endswith @"\w3wp.exe"
+        and CommandLine matches regex @"(?i)\becho\s+artex-[0-9]+\b",
+        "NemesIIS ARTEX echo command under IIS worker ancestry",
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,

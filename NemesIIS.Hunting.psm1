@@ -239,6 +239,13 @@ function Test-NemesReportedTaskName {
     return $name -in @('WinComponent', 'WinUpdate', 'WinWatchdog')
 }
 
+function Test-NemesEdgeUpdateTask {
+    param([AllowEmptyString()][string]$TaskName, [AllowEmptyString()][string]$TaskContent)
+    $name = $TaskName -replace '^.*[\\/]', ''
+    return $name -match '^(?i)MicrosoftEdgeUpdateTask[0-9a-f]{4}$' -and
+        $TaskContent -match '(?i)(^|[\\/>])run\.cmd(?:["\s<]|$)'
+}
+
 function Test-NemesAccountEvent {
     param([int]$EventId, [AllowEmptyString()][string]$TargetUserName, [AllowEmptyString()][string]$MemberName)
     return ($EventId -eq 4720 -and $TargetUserName -ieq 'nmsadm') -or
@@ -270,6 +277,9 @@ function Test-NemesProcess {
         elseif ($name -match '^(?i:cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|net|net1|netstat|route|tasklist|certutil|curl|findstr|reg|schtasks|wscript|cscript)\.exe$') {
             'IIS-SUSPICIOUS-CHILD'
         }
+    }
+    if ($parent -ieq 'w3wp.exe' -and $CommandLine -match '(?i)\becho\s+artex-[0-9]+\b') {
+        'PROCESS-ARTEX-ECHO'
     }
     if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|NemesIISEND|ENDNMSS|ARTEX-P5-)') {
         'PROCESS-CAMPAIGN-MARKER'
@@ -495,6 +505,13 @@ function Read-NemesW3CLog {
                     SourceId = 'reversinglabs'
                 }
             }
+            if ($userAgent -ieq 'autohunt/1.0' -and $stem -match '(?i)^/iispost\.php(?:[/?]|$)') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-AUTOHUNT-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'High'
+                    Evidence = $line; Indicator = 'autohunt/1.0 -> /iispost.php'; SourceId = 'microsoft-security-research'
+                }
+            }
             if ($method -ieq 'GET' -and $stem -ieq '/favicon.ico' -and $hostName -ieq 'google.com' -and $userAgent -match '^(?i)Chrome-') {
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = 'RANSOMWARE-BEACON-REQUEST'; Line = $number
@@ -706,6 +723,13 @@ function Get-NemesFileRule {
             SourceId = 'field-effect'
         }
     }
+    if ($WebRoot -and $File.Name -match '^(?i)nms[0-9a-f]+\.txt$') {
+        [pscustomobject]@{
+            Rule = 'FILE-HARFANGLAB-NMS-OUTPUT'
+            Indicator = 'nms<hex>.txt under web root'
+            SourceId = 'harfanglab'
+        }
+    }
     if ($WebRoot -and (Test-NemesSentinelOneWebshellName $File.Name)) {
         [pscustomobject]@{
             Rule = 'FILE-SENTINELONE-WEBSHELL-PATTERN'
@@ -829,7 +853,7 @@ function ConvertTo-NemesCsvSafeRecord {
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesIpv4InCidr,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
-    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

@@ -14,9 +14,12 @@ W3CIISLog
     StaleQuery = Request matches regex @"[/\\]\.\.\?",
     ExploitClient = csUserAgent =~ "nemesiis-go"
         or csUserAgent =~ "nemesiis/2.0"
+        or csUserAgent =~ "nemesiis/2.0 (CVE-2026-142748)"
         or csUserAgent =~ "nemesiis-cve-2026-142748-poc"
+        or tolower(csUserAgent) has "nemesiis-audit/1.0"
         or tolower(csUserAgent) has "nemesiis-auditor/1.0",
-    AutohuntClient = csUserAgent =~ "autohunt/1.0" and csHost =~ "x.trustx.cc",
+    AutohuntClient = csUserAgent =~ "autohunt/1.0"
+        and (csHost =~ "x.trustx.cc" or tolower(csUriStem) matches regex @"^/iispost\.php(?:[/?]|$)"),
     MozillaUnicodePath = csUserAgent =~ "Mozilla/5.0"
         and Request matches regex @"[\x{201c}\x{201d}\x{2028}]",
     AspWebAdminUnicode = Request contains "windows/winsxs/"
@@ -65,7 +68,7 @@ W3CIISLog
 | extend HuntReason = case(
     AspWebAdminUnicode, "NemesIIS WinSxS plus aspnet_webadmin and Unicode marker request; isolated Unicode traffic can be legitimate",
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
-    AutohuntClient, "Microsoft-reported Autohunt client and reporting host correlation",
+    AutohuntClient, "Microsoft-reported Autohunt client with x.trustx.cc or /iispost.php correlation",
     MozillaUnicodePath, "PoC-verified Mozilla/5.0 plus Unicode quote/line-separator path; authorized scanners can match",
     RansomwareBeacon, "Huntress ransomware beacon request; correlate destination 198.211.104.54",
     VtiWebshell, "Huntress _vti_<6hex>.aspx webshell pattern in ASP.NET-sensitive directory; legitimate similarly named files are possible",

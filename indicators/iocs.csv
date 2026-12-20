@@ -867,3 +867,6 @@ marker,Troj/FleetAg-A,malware-detection,reported-malicious,sophos,Exact Sophos t
 marker,ATK/RevSocks-D,malware-detection,reported-malicious,sophos,Exact Sophos threat name reported in NemesIIS activity
 marker,CXmal/KillAV-HU,malware-detection,reported-malicious,sophos,Exact Sophos threat name reported in NemesIIS activity
 marker,PWNED-,proof-of-execution-prefix,correlation,field-effect,Response X-Marker prefix observed in intended attack-response logic; successful execution was not confirmed
+ipv4,193.143.1.163,ransomware-c2,reported-malicious,sophos-ransomware,Reported Weaxor ransomware communication infrastructure
+domain,i.vietnam852.com,distribution-infrastructure,reported-malicious,microsoft-security-research,NemesIIS distribution or reporting hostname; match the specific host only
+user_agent,NemesIIS-Audit/1.0,scanner-client,correlation,field-effect,Reported NemesIIS reconnaissance client; authorized vulnerability scanning can match

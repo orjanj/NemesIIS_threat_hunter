@@ -25,7 +25,8 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
             or ProcessCommandLine contains "webroot")
         and ProcessCommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)",
     CampaignMarker = ProcessCommandLine has_any ("NEMESIIS", "ENDNMSS")
-        or ProcessCommandLine contains "ARTEX-P5-",
+        or ProcessCommandLine contains "ARTEX-P5-"
+        or (WorkerChild and ProcessCommandLine matches regex @"(?i)\becho\s+artex-[0-9]+\b"),
     RansomwareDeviceHealth = FileName =~ "MSBuild.exe"
         and ProcessCommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b"
 | where (WorkerChild and FileName in~ (
