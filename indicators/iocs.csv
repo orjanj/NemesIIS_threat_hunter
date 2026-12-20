@@ -187,8 +187,8 @@ sha256,b97191ad4bdd5a681304d037e1d09870dca0a82a7c35f98cdc69b3b53c770410,payload,
 sha256,42f6ad2519861fa5a4b95ec8bebc6f37c600c6f68acccb1410e0becf990603c7,loader,reported-malicious,acronis,Decrypted WinWatchdog second stage (memory_loader.dll); also listed by Elastic
 sha256,874821f875cd379afcc8a041aeae03233b1ca38e70ce813f1695253ba9ba3235,payload,reported-malicious,elastic-posthunt,agent.exe / logon32.exe
 sha256,b42cb4f7c7f085403e2e4fa58df1f5e781807bc13021ea982ba0ecea3e97352f,dual-use-tool,correlation,elastic-posthunt,nxc.exe (NetExec); dual-use post-exploitation tool
-sha256,6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819,webshell,correlation,benyoung-iis2bleed,s.aspx evidence sample; IIS2Bleed-related reporting, CVE-specific attribution unconfirmed; validate against sample
-sha256,dba6791f415dade18738c9f5211ee8e3397ed601ddff13b65cd9270fe61200ec,assembly-loader,correlation,benyoung-iis2bleed,vnrr0x.aspx evidence sample; IIS2Bleed-related reporting, CVE-specific attribution unconfirmed; validate against sample
+sha256,6949b92235070c9d53afbd7fa8837592207ab4e7942687de3260f504a8817819,webshell,correlation,benyoung-iis2bleed,"s.aspx evidence sample; IIS2Bleed-related reporting, CVE-specific attribution unconfirmed; validate against sample"
+sha256,dba6791f415dade18738c9f5211ee8e3397ed601ddff13b65cd9270fe61200ec,assembly-loader,correlation,benyoung-iis2bleed,"vnrr0x.aspx evidence sample; IIS2Bleed-related reporting, CVE-specific attribution unconfirmed; validate against sample"
 marker,8620796c23fe3517f5235d17db347aff,http-header,correlation,benyoung-iis2bleed,X-Trace-Id value seen in blocked attempts on 2026-12-12 to 2026-12-13; authorized testing can match
 sha256,d5046cdc58e9defb778d7c2eda85fcabf03d50dfd8f9cefb3b1f5b03fe1718ec,payload,reported-malicious,elastic-posthunt,D1.exe; execution prevented by Elastic
 sha256,d68da6f6700869d5bae41a9df9eb88ae2c6d58fa3ca57f527e7d3ee9e8f83bc8,payload,reported-malicious,elastic-posthunt,C.exe; execution prevented by Elastic
@@ -827,16 +827,16 @@ filename,refresh_loop.log,operator-workspace-artifact,correlation,hudson-second-
 filename,nemesis.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock scanner log; not confirmed on a compromised IIS server
 filename,deliver.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock shell-delivery log; not confirmed on a compromised IIS server
 filename,deliver_loop.log,operator-workspace-artifact,correlation,hudson-second-operation,Hudson Rock delivery-loop log; not confirmed on a compromised IIS server
-sha256,3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc,operator-workspace-artifact,correlation,hudson-second-operation,nemesis.log; evidence-file identity, not evidence that this file is malware
-sha256,528f36ee6d1d32db13cfe871c9b868e597bf2a3b65a495342057ea5bd2d68897,operator-workspace-artifact,correlation,hudson-second-operation,nemesis_hits(1).tsv; evidence-file identity, not evidence that this file is malware
-sha256,4ffcc487526b2d091614e60e20c84b6f1b82dbd4d598dd03d35ec5f771906e62,operator-workspace-artifact,correlation,hudson-second-operation,nemesis_shells.tsv; evidence-file identity, not evidence that this file is malware
-sha256,4f3e25aeb219cb364550b9b07bf3087ada6ce2347aa2e6ed7aff9f4bf2a8c76e,operator-workspace-artifact,correlation,hudson-second-operation,shells_detail.tsv; evidence-file identity, not evidence that this file is malware
-sha256,918d65528a7f6dae46197c719af6e809ee97292c8f6802b0db2314c473b6792e,operator-workspace-artifact,correlation,hudson-second-operation,nemesis_refresh.tsv; evidence-file identity, not evidence that this file is malware
-sha256,18976666cc2cecff074c7a856315d5755cf07c975dbbddaf6ca29ae9a8db2d84,operator-workspace-artifact,correlation,hudson-second-operation,batch_nemesis.py; evidence-file identity, not evidence that this file is malware
-sha256,7ba16e3880b8959a4632e0dc50cfbe0a40160fd19681d80e3447d0d29357e883,operator-workspace-artifact,correlation,hudson-second-operation,refresh_shells.py; evidence-file identity, not evidence that this file is malware
-sha256,20882a1fa226a31fe5b2f7ff25409dcc079915dcdd172bf41ec18b8fd7807040,operator-workspace-artifact,correlation,hudson-second-operation,refresh_loop.log; evidence-file identity, not evidence that this file is malware
-sha256,b870d154fdb51da03ffff31b40e16595952217f51b0d0b5658d3fd9cbc1ddb1d,operator-workspace-artifact,correlation,hudson-second-operation,deliver.log; evidence-file identity, not evidence that this file is malware
-sha256,dd553056948fc314caf5243aec254b897ccfadbbaa4fb1750a928155f1c069a3,operator-workspace-artifact,correlation,hudson-second-operation,deliver_loop.log; evidence-file identity, not evidence that this file is malware
+sha256,3f10a5073483b723fdfb6f36ad1f11acbd2fca72030a48696c4276b78c96fdcc,operator-workspace-artifact,correlation,hudson-second-operation,"nemesis.log; evidence-file identity, not evidence that this file is malware"
+sha256,528f36ee6d1d32db13cfe871c9b868e597bf2a3b65a495342057ea5bd2d68897,operator-workspace-artifact,correlation,hudson-second-operation,"nemesis_hits(1).tsv; evidence-file identity, not evidence that this file is malware"
+sha256,4ffcc487526b2d091614e60e20c84b6f1b82dbd4d598dd03d35ec5f771906e62,operator-workspace-artifact,correlation,hudson-second-operation,"nemesis_shells.tsv; evidence-file identity, not evidence that this file is malware"
+sha256,4f3e25aeb219cb364550b9b07bf3087ada6ce2347aa2e6ed7aff9f4bf2a8c76e,operator-workspace-artifact,correlation,hudson-second-operation,"shells_detail.tsv; evidence-file identity, not evidence that this file is malware"
+sha256,918d65528a7f6dae46197c719af6e809ee97292c8f6802b0db2314c473b6792e,operator-workspace-artifact,correlation,hudson-second-operation,"nemesis_refresh.tsv; evidence-file identity, not evidence that this file is malware"
+sha256,18976666cc2cecff074c7a856315d5755cf07c975dbbddaf6ca29ae9a8db2d84,operator-workspace-artifact,correlation,hudson-second-operation,"batch_nemesis.py; evidence-file identity, not evidence that this file is malware"
+sha256,7ba16e3880b8959a4632e0dc50cfbe0a40160fd19681d80e3447d0d29357e883,operator-workspace-artifact,correlation,hudson-second-operation,"refresh_shells.py; evidence-file identity, not evidence that this file is malware"
+sha256,20882a1fa226a31fe5b2f7ff25409dcc079915dcdd172bf41ec18b8fd7807040,operator-workspace-artifact,correlation,hudson-second-operation,"refresh_loop.log; evidence-file identity, not evidence that this file is malware"
+sha256,b870d154fdb51da03ffff31b40e16595952217f51b0d0b5658d3fd9cbc1ddb1d,operator-workspace-artifact,correlation,hudson-second-operation,"deliver.log; evidence-file identity, not evidence that this file is malware"
+sha256,dd553056948fc314caf5243aec254b897ccfadbbaa4fb1750a928155f1c069a3,operator-workspace-artifact,correlation,hudson-second-operation,"deliver_loop.log; evidence-file identity, not evidence that this file is malware"
 ipv4,103.169.206.73,payload-host,reported-malicious,microsoft-security-research,Malware distribution reported by Microsoft for NemesIIS infrastructure
 domain,i.jiancai008.com,payload-host,reported-malicious,microsoft-security-research,Malware distribution hostname; match the specific host only
 ipv4,177.104.169.18,reporting-infrastructure,reported-malicious,microsoft-security-research,Campaign reporting infrastructure observed by Microsoft
