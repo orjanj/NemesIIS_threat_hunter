@@ -14,6 +14,8 @@ index=YOUR_WINDOWS_INDEX earliest="12/08/2026:00:00:00" latest=now
         AND match(command,"(?i)[.]txt\b")
         AND match(command,"(?i)Invoke-WebRequest|iwr\b|DownloadString|WebClient"))
     OR match(command,"(?i)NEMESIIS|ENDNMSS|ARTEX-P5-|AutoGenKeys")
+    OR (match(parent,"(?i)\\\\w3wp[.]exe$")
+        AND match(command,"(?i)\becho\s+artex-[0-9]+\b"))
     OR (match(command,"(?i)findstr") AND match(command,"(?i)machineKey"))
     OR (match(command,"(?i)findstr") AND match(command,"(?i)AWS_ACCESS_KEY_ID")
         AND match(command,"(?i)AWS_SECRET_ACCESS_KEY")

@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-19**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-20**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -25,6 +25,18 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Indicators and correlations added 2026-12-20
+
+- Sophos ransomware reporting adds `193.143.1.163` as reported-malicious communication infrastructure. `192.163.172.224` and `45.39.198.18` were already represented and remain deduplicated.
+- Microsoft campaign infrastructure adds `i.vietnam852.com`. Existing `x.trustx.cc`, `site.jiancai008.com`, `103.169.206.73` and `177.104.169.18` rows, plus exact Defender names and Autohunt tasks, remain single source-selected rows.
+- Field Effect adds the `NemesIIS-Audit/1.0` reconnaissance User-Agent. Existing `nemesiis/2.0` and `NemesIIS-Auditor/1.0` values remain distinct because their exact strings differ; `nemesiis/2.0 (CVE-2026-142748)` is covered by the existing `nemesiis/2.0` substring semantics and is not duplicated.
+- Sophos's `MicrosoftEdgeUpdateTask<4hex>` plus `run.cmd` is a combined scheduled-task correlation, not a task-name-only indicator. The IIS-parent `echo artex-<digits>` command is a separate high-confidence correlation and can still match authorized testing.
+- Microsoft Autohunt network hunting now combines `autohunt/1.0` with `/iispost.php`; the existing `autohunt/1.0` plus `x.trustx.cc` correlation remains available.
+- HarfangLab's `nms<hex>.txt` pattern is limited to selected web roots and reported as a process/timeline lead. Generic `nms` TEMP output remains separately correlated with IIS ancestry.
+- AhnLab IPs, `nemesiis/2.0`, `nms`/`nn.txt`, AhnLab and CyberAlberta source addresses, hashes and Unit 42 account/PHOENIX behavior were already present. Existing IIS2Bleed rules, Akamai controls, CVE-2026-105519 `WebResource.axd` guidance and patch/machine-key caveats are retained without duplicate indicators.
+
+The register now contains **871 unique values**.
 
 ## Correlations and detections added 2026-12-19 12:46
 

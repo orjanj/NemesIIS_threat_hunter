@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.13 - 2026-12-20
+
+- Added Sophos/Microsoft/Field Effect indicators `193.143.1.163`, `i.vietnam852.com` and `NemesIIS-Audit/1.0`. Existing AhnLab, Sophos, Symantec, CyberAlberta, Unit 42, Microsoft and Elastic values were deduplicated rather than re-imported.
+- Added Sophos Edge task correlation (`MicrosoftEdgeUpdateTask<4hex>` plus `run.cmd`), IIS-parent `echo artex-<digits>` command hunting, `autohunt/1.0` plus `/iispost.php`, and HarfangLab's web-root `nms<hex>.txt` output pattern.
+- Documented the already-covered AhnLab, Weaxor, PHOENIX, Autohunt, Defender, Elastic, IIS2Bleed and CVE-2026-105519 coverage, including the existing patch and vendor-control caveats.
+- The indicator register now contains 871 unique values.
+
 ## 1.12 - 2026-12-19
 
 - Added Sophos `Troj/ASPShel-AH`, `Troj/FleetAg-A`, `ATK/RevSocks-D` and `CXmal/KillAV-HU` threat-name indicators, while documenting IPS `67595` and Endpoint IPS `2313414` as vendor controls rather than host indicators.

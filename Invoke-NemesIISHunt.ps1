@@ -318,7 +318,7 @@ function Read-EventSource {
                     }
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
-                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT')) { 'High' } else { 'Warning' }
+                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO')) { 'High' } else { 'Warning' }
                         $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                             elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                             elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
@@ -393,6 +393,9 @@ function Read-EventSource {
                     }
                     if ($event.Id -in @(4698, 4702) -and (Test-NemesReportedTaskName ([string]$data['TaskName']))) {
                         Add-Finding 'TASK-REPORTED-ARTEX-NAME' $location "TaskName=$($data['TaskName']); verify task owner, action and legitimate update policy" -TimeUtc $time -SourceId 'sentinelone;field-effect'
+                    }
+                    if ($event.Id -in @(4698, 4702) -and (Test-NemesEdgeUpdateTask ([string]$data['TaskName']) $taskContent)) {
+                        Add-Finding 'TASK-EDGEUPDATE-RUN-CMD' $location "TaskName=$($data['TaskName']) TaskContent references run.cmd; verify Edge update ownership and action" -TimeUtc $time -Severity 'High' -SourceId 'sophos-ransomware'
                     }
                     if ($event.Id -in @(4720, 4732) -and (Test-NemesAccountEvent $event.Id ([string]$data['TargetUserName']) ([string]$data['MemberName']))) {
                         Add-Finding 'ACCOUNT-NMSADM' $location "TargetUserName=$($data['TargetUserName']) MemberName=$($data['MemberName']); verify group membership and authorized accounts" -TimeUtc $time -SourceId 'unit42'
@@ -503,7 +506,7 @@ Invoke-Section 'Current processes and TCP connections' {
             if ($parent.CreationDate -le $process.CreationDate) { $parentName = $parent.Name }
         }
         foreach ($rule in @(Test-NemesProcess ([string]$process.Name) $parentName ([string]$process.CommandLine))) {
-            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT')) { 'High' } else { 'Warning' }
+            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO')) { 'High' } else { 'Warning' }
             $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                 elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                 elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
@@ -841,7 +844,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.12'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.13'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')
