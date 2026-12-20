@@ -457,8 +457,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Get-NemesFileRule (Get-Item $fieldEffectWebshell) $false ([datetime]::UtcNow.AddYears(1)) $iocs).Count -eq 0) 'Field Effect webshell name outside web roots is not flagged'
     $nmsOutput = Join-Path $fieldEffectRoot 'nmsA1B2C3.txt'
     'Synthetic output' | Set-Content $nmsOutput
-    Assert-True (@(Get-NemesFileRule (Get-Item $nmsOutput) $true $since $iocs).Rule -contains 'FILE-HARFANGLAB-NMS-OUTPUT') 'HarfangLab nms<hex>.txt web-root output pattern'
-    Assert-True (-not (@(Get-NemesFileRule (Get-Item $nmsOutput) $false $since $iocs).Rule -contains 'FILE-HARFANGLAB-NMS-OUTPUT')) 'HarfangLab nms output pattern is web-root scoped'
+    Assert-True (@(Get-NemesFileRule (Get-Item $nmsOutput) $true $since $iocs |
+            Where-Object Rule -eq 'FILE-HARFANGLAB-NMS-OUTPUT').Count -eq 1) 'HarfangLab nms<hex>.txt web-root output pattern'
+    Assert-True (@(Get-NemesFileRule (Get-Item $nmsOutput) $false $since $iocs |
+            Where-Object Rule -eq 'FILE-HARFANGLAB-NMS-OUTPUT').Count -eq 0) 'HarfangLab nms output pattern is web-root scoped'
     foreach ($shellName in @('fm_ab12ff.aspx', 'Core_v12345.aspx')) {
         $shellPath = Join-Path $fieldEffectRoot $shellName
         'Synthetic test content' | Set-Content $shellPath
