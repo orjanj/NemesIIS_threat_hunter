@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.14 - 2026-12-21
+
+- Added four F5 Labs JA4 fingerprints as correlation indicators and introduced validated `ja4` register support. JA4 matches require TLS telemetry with an exact JA4 field and remain non-exclusive client-profile evidence.
+- Added generic CVE-2026-142748 User-Agent pattern hunting and multipart IIS Range-header hunting where extended W3C/WAF/proxy logging retains the fields.
+- Documented Akamai Rapid Rule `3000993`, Recorded Future ASI, Velociraptor `Windows.Detection.NemesIIS`, and Field Effect's compromised-server scan warning as controls or response context rather than host indicators.
+- Duplicated Defender, Autohunt, `.sorry`, `o_<6>.txt`, N-able, Velociraptor-adjacent and IIS2Bleed values were retained under their existing provenance. The register now contains 875 unique values.
+
 ## 1.13 - 2026-12-20
 
 - Added Sophos/Microsoft/Field Effect indicators `193.143.1.163`, `i.vietnam852.com` and `NemesIIS-Audit/1.0`. Existing AhnLab, Sophos, Symantec, CyberAlberta, Unit 42, Microsoft and Elastic values were deduplicated rather than re-imported.

@@ -12,7 +12,7 @@ function Import-NemesIndicators {
                 throw "Missing indicator column/value: $column"
             }
         }
-        if ($row.type -notin @('ipv4', 'ipv4_cidr', 'domain', 'url', 'sha256', 'sha1', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent',
+        if ($row.type -notin @('ipv4', 'ipv4_cidr', 'domain', 'url', 'sha256', 'sha1', 'ja4', 'filename', 'filepath', 'task', 'registry_value', 'marker', 'user_agent',
                 'extension', 'mutex', 'directory_pattern', 'filename_pattern')) {
             throw "Unsupported indicator type: $($row.type)"
         }
@@ -21,6 +21,9 @@ function Import-NemesIndicators {
         }
         if ($row.type -eq 'sha1' -and $row.value -notmatch '^[a-fA-F0-9]{40}$') {
             throw "Invalid SHA-1: $($row.value)"
+        }
+        if ($row.type -eq 'ja4' -and $row.value -notmatch '^t13d[0-9]{6}_[0-9a-f]{12}_[0-9a-f]{12}$') {
+            throw "Invalid JA4 fingerprint: $($row.value)"
         }
         if ($row.type -eq 'extension' -and $row.value -notmatch '^\.[a-zA-Z0-9_-]+$') {
             throw "Invalid file extension: $($row.value)"
@@ -93,6 +96,7 @@ function Get-NemesTextMatcher {
             'domain' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'sha256' { "(?<![a-f0-9])$escaped(?![a-f0-9])" }
             'sha1' { "(?<![a-f0-9])$escaped(?![a-f0-9])" }
+            'ja4' { "(?<![a-z0-9_])$escaped(?![a-z0-9_])" }
             'filename' { "(?<![a-z0-9_.-])$escaped(?![a-z0-9_.-])" }
             'filepath' { "(?<![a-z0-9_.\\-])$escaped(?![a-z0-9_.\\-])" }
             'extension' { "$escaped(?![a-z0-9_.-])" }
@@ -488,6 +492,13 @@ function Read-NemesW3CLog {
             $hostName = if ($row.ContainsKey('cs(Host)')) { $row['cs(Host)'] } elseif ($row.ContainsKey('cs-host')) { $row['cs-host'] } else { '' }
             $userAgent = if ($row.ContainsKey('cs(User-Agent)')) { $row['cs(User-Agent)'] } elseif ($row.ContainsKey('cs-user-agent')) { $row['cs-user-agent'] } else { '' }
             $clientIp = if ($row.ContainsKey('c-ip')) { $row['c-ip'] } else { '' }
+            if ($userAgent -match '(?i)cve[-_]?2026[-_]?142748') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS-CVE-USERAGENT-PATTERN'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'High'
+                    Evidence = $line; Indicator = $userAgent; SourceId = 'cyberalberta'
+                }
+            }
             if ($stem -match '(?i)^/owa(?:/|$|\?)' -and
                 (Test-NemesIpv4InCidr $clientIp '143.244.55.0/24')) {
                 [pscustomobject]@{
@@ -579,6 +590,17 @@ function Read-NemesW3CLog {
                     Kind = 'Finding'; Rule = 'HTTP-X-MARKER-PWNED-RESPONSE'; Line = $number
                     TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'Warning'
                     Evidence = $line; Indicator = "X-Marker=$xMarker"; SourceId = 'field-effect'
+                }
+            }
+            $rangeHeader = if ($row.ContainsKey('cs(Range)')) { $row['cs(Range)'] }
+                elseif ($row.ContainsKey('cs-range')) { $row['cs-range'] }
+                else { '' }
+            if ($rangeHeader -and $rangeHeader -match '^(?i)bytes\s*=' -and
+                ([regex]::Matches($rangeHeader, '\d+\s*-\s*\d*').Count -ge 2)) {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'IIS2BLEED-MULTIPART-RANGE-REQUEST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'Warning'
+                    Evidence = $line; Indicator = "Range=$rangeHeader"; SourceId = 'elastic;talos'
                 }
             }
             foreach ($header in @(

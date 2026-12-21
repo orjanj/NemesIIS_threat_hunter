@@ -16,6 +16,7 @@ W3CIISLog
         or csUserAgent =~ "nemesiis/2.0"
         or csUserAgent =~ "nemesiis/2.0 (CVE-2026-142748)"
         or csUserAgent =~ "nemesiis-cve-2026-142748-poc"
+        or csUserAgent matches regex @"(?i)cve[-_]?2026[-_]?142748"
         or tolower(csUserAgent) has "nemesiis-audit/1.0"
         or tolower(csUserAgent) has "nemesiis-auditor/1.0",
     AutohuntClient = csUserAgent =~ "autohunt/1.0"
@@ -42,6 +43,7 @@ W3CIISLog
     X_NT = coalesce(column_ifexists("csXNT", ""), column_ifexists("cs-X-NT", "")),
     X_NemesIIS = coalesce(column_ifexists("csXNemesIIS", ""), column_ifexists("cs-X-NemesIIS", ""), column_ifexists("cs-x-nemesiis", "")),
     X_Marker = coalesce(column_ifexists("scXMarker", ""), column_ifexists("sc-X-Marker", ""), column_ifexists("sc-x-marker", "")),
+    RangeHeader = coalesce(column_ifexists("csRange", ""), column_ifexists("cs-Range", ""), column_ifexists("cs(Range)", "")),
     X_BEEWOS = coalesce(column_ifexists("csXBEEWOS", ""), column_ifexists("cs-X-BEEWOS", "")),
     X_XPRKPD = coalesce(column_ifexists("csXXPRKPD", ""), column_ifexists("cs-X-XPRKPD", "")),
     X_JBWHIR = coalesce(column_ifexists("csXJBWHIR", ""), column_ifexists("cs-X-JBWHIR", ""))
@@ -64,6 +66,9 @@ W3CIISLog
     or isnotempty(XCmd) or isnotempty(XAtouxl) or isnotempty(XTraceId)
     or (isnotempty(X_NemesIIS) and X_NemesIIS matches regex @"(?i)^[0-9a-f]+$")
     or (isnotempty(X_Marker) and X_Marker startswith_cs "PWNED-")
+    or (isnotempty(RangeHeader)
+        and RangeHeader matches regex @"(?i)^bytes\s*="
+        and RangeHeader matches regex @"(?i)bytes\s*=\s*\d+\s*-\s*\d*[^,]*,\s*\d+\s*-\s*\d*")
     or HasReportedCustomHeader
 | extend HuntReason = case(
     AspWebAdminUnicode, "NemesIIS WinSxS plus aspnet_webadmin and Unicode marker request; isolated Unicode traffic can be legitimate",
@@ -77,6 +82,9 @@ W3CIISLog
     OwaScannerCidr, "Field Effect distributed scanner correlation: 143.244.55.0/24 to /owa/; do not block the subnet generally",
     isnotempty(X_NemesIIS) and X_NemesIIS matches regex @"(?i)^[0-9a-f]+$", "Field Effect X-NemesIIS hexadecimal scan header; authorized scanners can match",
     isnotempty(X_Marker) and X_Marker startswith_cs "PWNED-", "X-Marker PWNED- response indicator; intended response logic was observed, execution is unconfirmed",
+    isnotempty(RangeHeader)
+        and RangeHeader matches regex @"(?i)bytes\s*=\s*\d+\s*-\s*\d*[^,]*,\s*\d+\s*-\s*\d*",
+        "IIS2Bleed multipart Range request lead; extended request-header logging required",
     XTraceId == "8620796c23fe3517f5235d17db347aff", "X-Trace-Id observed in blocked IIS2Bleed-related requests; custom header telemetry required and authorized testing can match",
     HasReportedCustomHeader, "Reported custom HTTP header; custom-field logging required and header alone is not proof",
     isnotempty(XCmd), "X-Cmd request header; custom IIS/WAF/proxy logging required, value alone is not proof",
@@ -86,5 +94,5 @@ W3CIISLog
     WinSxS, "WinSxS path pivot only",
     "Cookieless-session rewrite shape; probing or partial chain")
 | project TimeGenerated, Computer, cIP, csMethod, csUriStem, csUriQuery, csHost,
-    scStatus, csUserAgent, XTraceId, XHeaderSignals, X_NemesIIS, X_Marker, HuntReason
+    scStatus, csUserAgent, XTraceId, XHeaderSignals, X_NemesIIS, X_Marker, RangeHeader, HuntReason
 | order by TimeGenerated asc

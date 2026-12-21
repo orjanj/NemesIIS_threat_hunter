@@ -870,3 +870,7 @@ marker,PWNED-,proof-of-execution-prefix,correlation,field-effect,Response X-Mark
 ipv4,193.143.1.163,ransomware-c2,reported-malicious,sophos-ransomware,Reported Weaxor ransomware communication infrastructure
 domain,i.vietnam852.com,distribution-infrastructure,reported-malicious,microsoft-security-research,NemesIIS distribution or reporting hostname; match the specific host only
 user_agent,NemesIIS-Audit/1.0,scanner-client,correlation,field-effect,Reported NemesIIS reconnaissance client; authorized vulnerability scanning can match
+ja4,t13d251100_b78ed14e2fd0_d7f602814a2d,tls-client-correlation,correlation,f5-labs,F5 Labs observed TLS client fingerprint associated with NemesIIS exploitation telemetry
+ja4,t13d131000_f57a46bbacb6_e7c285222651,tls-client-correlation,correlation,f5-labs,F5 Labs observed TLS client fingerprint associated with NemesIIS exploitation telemetry
+ja4,t13d301200_1d37bd780c83_ecd0401ec68b,tls-client-correlation,correlation,f5-labs,F5 Labs observed TLS client fingerprint associated with NemesIIS exploitation telemetry
+ja4,t13d191000_9dc949149365_e7c285222651,tls-client-correlation,correlation,f5-labs,F5 Labs observed TLS client fingerprint associated with NemesIIS exploitation telemetry
