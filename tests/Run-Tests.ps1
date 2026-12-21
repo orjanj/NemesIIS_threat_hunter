@@ -52,6 +52,11 @@ ipv4_cidr,143.244.55.0/33,scanner,correlation,test,Invalid prefix
     Assert-Throws { Import-NemesIndicators $invalid } 'Reject invalid IPv4 CIDR prefix'
     @'
 type,value,role,confidence,source_id,context
+ja4,invalid-fingerprint,tls-client-correlation,correlation,test,Invalid JA4
+'@ | Set-Content $invalid
+    Assert-Throws { Import-NemesIndicators $invalid } 'Reject malformed JA4 fingerprint'
+    @'
+type,value,role,confidence,source_id,context
 filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported wildcard
 '@ | Set-Content $invalid
     Assert-Throws { Import-NemesIndicators $invalid } 'Reject complex indicator patterns'
@@ -234,6 +239,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'Troj/ASPShel-AH Troj/FleetAg-A ATK/RevSocks-D CXmal/KillAV-HU' $iocs |
             Where-Object { $_.type -eq 'marker' -and $_.source_id -eq 'sophos' }).Count -eq 4) 'Sophos exact threat names'
     Assert-True (@(Find-NemesTextIndicator '193.143.1.163 i.vietnam852.com NemesIIS-Audit/1.0' $iocs).Count -eq 3) 'New Sophos, Microsoft and Field Effect indicators'
+    Assert-True (@(Find-NemesTextIndicator 'ja4=t13d251100_b78ed14e2fd0_d7f602814a2d' $iocs |
+            Where-Object type -eq 'ja4').Count -eq 1) 'F5 JA4 fingerprint'
     Assert-True (@(Find-NemesTextIndicator 'X-Marker: PWNED-abc123' $iocs |
             Where-Object { $_.type -eq 'marker' -and $_.value -eq 'PWNED-' }).Count -eq 1) 'Field Effect PWNED response prefix'
     Assert-True (@(Find-NemesTextIndicator 'sources 189.24.66.66 and 95.135.181.100' $iocs |
@@ -282,6 +289,21 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $invalidHeaderValues = @(Read-NemesW3CLog $headerLog $since $until $iocs |
         Where-Object Rule -in @('IIS-X-NEMESIIS-HEX-REQUEST', 'HTTP-X-MARKER-PWNED-RESPONSE'))
     Assert-True ($invalidHeaderValues.Count -eq 0) 'Special headers require the reported hexadecimal and PWNED- value shapes'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query cs(User-Agent) cs(Range) sc-status'
+        '2026-12-09 03:02:01 192.0.2.1 GET /file.bin - Scanner 500-999 404'
+        '2026-12-09 03:02:02 192.0.2.1 GET /file.bin - Scanner bytes=0-99,200-299 206'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $rangeHits = @(Read-NemesW3CLog $headerLog $since $until $iocs |
+        Where-Object Rule -eq 'IIS2BLEED-MULTIPART-RANGE-REQUEST')
+    Assert-True ($rangeHits.Count -eq 1 -and $rangeHits[0].Line -eq 3) 'Multipart IIS Range header is reported when extended logging supplies it'
+    @(
+        '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query cs(User-Agent) sc-status'
+        '2026-12-09 03:02:03 192.0.2.1 GET /test - Probe_CVE-2026-142748 404'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $cveAgent = @(Read-NemesW3CLog $headerLog $since $until $iocs |
+        Where-Object Rule -eq 'IIS-CVE-USERAGENT-PATTERN')
+    Assert-True ($cveAgent.Count -eq 1) 'Generic CVE-2026-142748 User-Agent pattern'
     @(
         '#Fields: date time c-ip cs-method cs-uri-stem cs-uri-query sc-status'
         '2026-12-09 03:03:00 143.244.55.21 GET /owa/ - 404'

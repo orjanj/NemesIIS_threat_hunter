@@ -10,7 +10,7 @@ CSV columns:
 
 | Column | Meaning |
 | --- | --- |
-| `type` | `ipv4`, `ipv4_cidr`, `domain`, `url`, `sha256`, `sha1`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent`, `extension`, `mutex`, `directory_pattern`, `filename_pattern` |
+| `type` | `ipv4`, `ipv4_cidr`, `domain`, `url`, `sha256`, `sha1`, `ja4`, `filename`, `filepath`, `task`, `registry_value`, `marker`, `user_agent`, `extension`, `mutex`, `directory_pattern`, `filename_pattern` |
 | `value` | Literal refanged value, or one of the documented narrow `*` patterns |
 | `role` | Publisher-reported role or correlation purpose |
 | `confidence` | Interpretation category below, not a numerical certainty score |
@@ -25,6 +25,16 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Indicators and controls added 2026-12-21
+
+- F5 Labs adds four JA4 fingerprints: `t13d251100_b78ed14e2fd0_d7f602814a2d`, `t13d131000_f57a46bbacb6_e7c285222651`, `t13d301200_1d37bd780c83_ecd0401ec68b` and `t13d191000_9dc949149365_e7c285222651`. They are **correlation** values, not exclusive malware fingerprints. Match exact values only in telemetry that explicitly exposes JA4.
+- CyberAlberta's generic `cve[-_]?2026[-_]?142748` User-Agent family is implemented as a request pattern; authorized testing can match. Exact exploit-client values remain deduplicated in the register.
+- Elastic's multipart Range-header lead is reported from `cs(Range)`/`cs-range` or equivalent extended HTTP telemetry when at least two byte ranges occur. Ordinary IIS W3C logging does not contain the request Range header, and an isolated multipart request is not proof of IIS2Bleed exploitation.
+- Akamai Rapid Rule `3000993`, Recorded Future Attack Surface Intelligence, and Velociraptor `Windows.Detection.NemesIIS` are documented controls rather than host indicators. Velociraptor's `AuthBypassLogs`, `CompiledPages`, `CodeGenYara` and `CompromiseLevel` concepts are separate NemesIIS/CVE-2026-105519 triage controls and are not emulated by this repository.
+- Defender names, Autohunt values, `.sorry`, `o_<6>.txt`, `888317.xyz`, N-able infrastructure and existing IIS2Bleed/patch guidance were already represented. Field Effect's report that operators can disable the exploit path is retained as response guidance: a negative scan is not proof of patching or absence of compromise.
+
+The register now contains **875 unique values**.
 
 ## Indicators and correlations added 2026-12-20
 

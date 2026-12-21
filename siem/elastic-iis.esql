@@ -15,6 +15,7 @@ FROM logs-iis.access-*
     OR user_agent.original IN ("nemesiis-go", "nemesiis/2.0")
     OR TO_LOWER(user_agent.original) == "nemesiis/2.0 (cve-2026-142748)"
     OR TO_LOWER(user_agent.original) LIKE "*nemesiis-audit/1.0*"
+    OR user_agent.original RLIKE "(?i).*cve[-_]?2026[-_]?142748.*"
     OR (TO_LOWER(user_agent.original) == "autohunt/1.0"
         AND (TO_LOWER(url.domain) == "x.trustx.cc" OR TO_LOWER(url.path) == "/iispost.php"))
     OR (
@@ -35,6 +36,7 @@ FROM logs-iis.access-*
     OR (
       request RLIKE ".*/(aspnet_client|system_web|config|app_start)/.*/_vti_[0-9a-f]{6}[.]aspx([?].*)?$"
     )
+    OR http.request.headers.range RLIKE "(?i)^bytes=.*,.+$"
 | KEEP @timestamp, host.name, source.ip, http.request.method, http.response.status_code, url.original, user_agent.original
 | SORT @timestamp ASC
 | LIMIT 1000
