@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-20**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-22**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -34,7 +34,12 @@ The register stores one row per type/value, selecting a specific source rather t
 - Akamai Rapid Rule `3000993`, Recorded Future Attack Surface Intelligence, and Velociraptor `Windows.Detection.NemesIIS` are documented controls rather than host indicators. Velociraptor's `AuthBypassLogs`, `CompiledPages`, `CodeGenYara` and `CompromiseLevel` concepts are separate NemesIIS/CVE-2026-105519 triage controls and are not emulated by this repository.
 - Defender names, Autohunt values, `.sorry`, `o_<6>.txt`, `888317.xyz`, N-able infrastructure and existing IIS2Bleed/patch guidance were already represented. Field Effect's report that operators can disable the exploit path is retained as response guidance: a negative scan is not proof of patching or absence of compromise.
 
-The register now contains **875 unique values**.
+## Indicator added 2026-12-22
+
+- Unit 42 reports `168.144.137.247` as an attack source observed against an Exchange honeypot during Sorry-ransomware activity. It is recorded as a **correlation** lead; honeypot observation does not establish production compromise or justify blanket blocking.
+- Other supplied network and host indicators were already represented in the register, including the Talos delivery host, the HarfangLab webshell/probe names, N-able ARTEX infrastructure and hash, and Unit 42's `198.211.104.54`.
+
+The register now contains **876 unique values**.
 
 ## Indicators and correlations added 2026-12-20
 
