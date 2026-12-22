@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15 - 2026-12-22
+
+- Added Unit 42's `168.144.137.247` as a correlation-only attack-source observation against an Exchange honeypot during Sorry-ransomware activity. Other supplied IPs, hashes and host artifacts were already represented; the register now contains 876 unique values.
+
 ## 1.14 - 2026-12-21
 
 - Added four F5 Labs JA4 fingerprints as correlation indicators and introduced validated `ja4` register support. JA4 matches require TLS telemetry with an exact JA4 field and remain non-exclusive client-profile evidence.
