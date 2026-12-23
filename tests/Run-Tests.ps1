@@ -68,6 +68,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (-not (Test-NemesIpv4InCidr 'not-an-ip' '143.244.55.0/24')) 'Invalid IPv4 does not match CIDR'
     Assert-True (@(Find-NemesTextIndicator 'not888317.xyz 888317.xyz.evil' $iocs).Count -eq 0) 'Domain token boundaries'
     Assert-True (@(Find-NemesTextIndicator 'https://888317.xyz/path' $iocs).value -contains '888317.xyz') 'Domain in URL'
+    $relay = 'nemesis-relay.infraestrutura-dab.workers.dev'
+    Assert-True (@(Find-NemesTextIndicator "https://$relay/nc.ps1" $iocs | Where-Object type -eq 'domain').value -contains $relay) 'HarfangLab exact relay domain'
+    Assert-True (@(Find-NemesTextIndicator "$relay.evil.example" $iocs | Where-Object value -eq $relay).Count -eq 0) 'Relay domain does not match a longer hostname'
     Assert-True (@(Find-NemesTextIndicator 'https://filebin.net/unrelated/test.ps1' $iocs).Count -eq 0) 'Do not flag shared hosting provider'
     Assert-True (@(Find-NemesTextIndicator 'http://38.33.137.165:30858/WmdrbOther' $iocs | Where-Object type -eq 'url').Count -eq 0) 'Full URL boundary prevents longer-path match'
     Assert-True (@(Find-NemesTextIndicator '"http://38.33.137.165:30858/Wmdrb"' $iocs | Where-Object type -eq 'url').Count -eq 1) 'Full URL inside quotes'
@@ -283,6 +286,17 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     ) | Set-Content $headerLog -Encoding UTF8
     $headerHits = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'IIS-X-ATOUXL-REQUEST')
     Assert-True ($headerHits.Count -eq 1 -and $headerHits[0].Indicator -eq 'X-ATOUXL=distribution-marker') 'Unit 42 X-ATOUXL custom header'
+    @(
+        '#Fields: date time cs-method cs-uri-stem cs-uri-query c-ip cs(X-Nemesis-Token)'
+        '2026-12-09 03:00:01 POST /relay - 192.0.2.1 token'
+        '2026-12-09 03:00:02 GET /relay - 192.0.2.1 token'
+        '2026-12-09 03:00:03 POST /relay - 192.0.2.1 -'
+        '#Fields: date time cs-method cs-uri-stem cs-uri-query c-ip cs-x-nemesis-token'
+        '2026-12-09 03:00:04 post /relay - 192.0.2.1 token'
+    ) | Set-Content $headerLog -Encoding UTF8
+    $relayHeaderHits = @(Read-NemesW3CLog $headerLog $since $until $iocs | Where-Object Rule -eq 'HTTP-X-NEMESIS-TOKEN-POST')
+    Assert-True ($relayHeaderHits.Count -eq 2 -and $relayHeaderHits[0].Line -eq 2 -and $relayHeaderHits[1].Line -eq 6) 'HarfangLab token requires POST and a retained nonempty header in either mapped field'
+    Assert-True ($relayHeaderHits[0].SourceId -eq 'harfanglab' -and $relayHeaderHits[0].Indicator -eq 'POST with X-Nemesis-Token header') 'HarfangLab token finding identifies the header without copying its value into the indicator'
     @(
         '#Fields: date time cs-uri-stem cs-uri-query c-ip cs(X-C) cs(X-NT) cs(X-NemesIIS) cs(X-BEEWOS) cs(X-XPRKPD) cs(X-JBWHIR) sc(X-Marker)'
         '2026-12-09 03:01:00 /site/page.aspx - 192.0.2.1 a b deadbeef d e f PWNED-test'

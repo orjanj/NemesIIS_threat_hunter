@@ -584,6 +584,18 @@ function Read-NemesW3CLog {
                     Evidence = $line; Indicator = "X-ATOUXL=$xAtouxl"; SourceId = 'unit42'
                 }
             }
+            # The token is an outbound POST header; it requires explicitly retained custom HTTP fields.
+            $xNemesisToken = if ($row.ContainsKey('cs(X-Nemesis-Token)')) { $row['cs(X-Nemesis-Token)'] }
+                elseif ($row.ContainsKey('cs-x-nemesis-token')) { $row['cs-x-nemesis-token'] }
+                elseif ($row.ContainsKey('X-Nemesis-Token')) { $row['X-Nemesis-Token'] }
+                else { '' }
+            if ($method -ieq 'POST' -and $xNemesisToken -and $xNemesisToken -ne '-') {
+                [pscustomobject]@{
+                    Kind = 'Finding'; Rule = 'HTTP-X-NEMESIS-TOKEN-POST'; Line = $number
+                    TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null }); Severity = 'Warning'
+                    Evidence = $line; Indicator = 'POST with X-Nemesis-Token header'; SourceId = 'harfanglab'
+                }
+            }
             $xNemesIis = ''
             foreach ($headerField in @('cs(X-NemesIIS)', 'cs-x-nemesiis', 'X-NemesIIS')) {
                 if ($row.ContainsKey($headerField)) { $xNemesIis = $row[$headerField]; break }

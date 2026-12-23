@@ -26,6 +26,13 @@ Categories:
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
+## Corroboration and detection coverage 2026-12-23 (1.17.1)
+
+- HarfangLab case 2 independently confirms that the already-registered `nemesis-relay.infraestrutura-dab.workers.dev` distributed `nc.ps1` and served as an exfiltration relay. Match the exact DNS name, parsed proxy host or TLS SNI, not the shared `workers.dev` parent. Its credential stealer used HTTP POST with an `X-Nemesis-Token` header; this is a locally derived hunting correlation and authorized analysis can match. TLS inspection and explicit custom-header logging are required; default IIS W3C does not retain the header, and inbound IIS logs do not establish outbound exfiltration. Raw retained HTTP evidence may contain sensitive tokens.
+- Unit 42 independently corroborates the existing `198.211.104.54` as Sorry payload infrastructure and encryptor communication, as well as an exploit source. Search outbound TCP/80 separately from inbound source activity. `w3wp.exe -> MSBuild.exe` and the narrower `DeviceHealth_*\project.xml` pattern are already implemented; custom application builds can match and a missing command line does not exclude execution.
+- AhnLab observed `nemesiis-go`, `nemesiis/2.0` and `nemesiis-cve-2026-142748-poc` in honeypot requests. All are already in the register and existing IIS searches; authorized scanners can produce the same strings and a match does not prove compromise.
+- These are additions to coverage against available historical reporting, not new observations. Queries and detection correlations are not production tested; the register remains at **902 unique values**.
+
 ## Indicator refresh 2026-12-23 (1.17)
 
 - Unit 42's exact `http://198.211.104.54/data.js` payload URL and `c172cb49d6d903249d222772f912abe5b8f0334d402eb0a7f8011ad4c949a7fe` ransom-note SHA-256 are added. The note hash identifies a document, not a ransomware executable. The existing IP is also reported as an exploit source and payload host; search outbound TCP 80 as well as inbound request telemetry. The loader header varies between runs and default IIS logging does not capture arbitrary headers.

@@ -38,6 +38,7 @@ W3CIISLog
     VtiWebshell = Request matches regex @"(?i)(^|[/\\])(aspnet_client|system_web|config|app_start)[/\\].*[/\\]_vti_[0-9a-f]{6}\.aspx(?:[?#]|$)",
     XCmd = coalesce(column_ifexists("csXCmd", ""), column_ifexists("cs-X-Cmd", "")),
     XAtouxl = coalesce(column_ifexists("csXATOUXL", ""), column_ifexists("cs-X-ATOUXL", "")),
+    XNemesisToken = coalesce(column_ifexists("csXNemesisToken", ""), column_ifexists("cs-X-Nemesis-Token", "")),
     XTraceId = coalesce(column_ifexists("csXTraceId", ""), column_ifexists("cs-X-Trace-Id", "")),
     X_C = coalesce(column_ifexists("csXC", ""), column_ifexists("cs-X-C", "")),
     X_NT = coalesce(column_ifexists("csXNT", ""), column_ifexists("cs-X-NT", "")),
@@ -64,6 +65,7 @@ W3CIISLog
     or RansomwareBeacon or VtiWebshell or ClientWebServicProbe or AspzProbe or OwaScannerCidr
     or AutohuntClient or MozillaUnicodePath or AspWebAdminUnicode
     or isnotempty(XCmd) or isnotempty(XAtouxl) or isnotempty(XTraceId)
+    or (csMethod =~ "POST" and isnotempty(XNemesisToken) and XNemesisToken != "-")
     or (isnotempty(X_NemesIIS) and X_NemesIIS matches regex @"(?i)^[0-9a-f]+$")
     or (isnotempty(X_Marker) and X_Marker startswith_cs "PWNED-")
     or (isnotempty(RangeHeader)
@@ -71,6 +73,7 @@ W3CIISLog
         and RangeHeader matches regex @"(?i)bytes\s*=\s*\d+\s*-\s*\d*[^,]*,\s*\d+\s*-\s*\d*")
     or HasReportedCustomHeader
 | extend HuntReason = case(
+    csMethod =~ "POST" and isnotempty(XNemesisToken) and XNemesisToken != "-", "POST with X-Nemesis-Token; requires custom HTTP header logging; authorized analysis can match",
     AspWebAdminUnicode, "NemesIIS WinSxS plus aspnet_webadmin and Unicode marker request; isolated Unicode traffic can be legitimate",
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     AutohuntClient, "Microsoft-reported Autohunt client with x.trustx.cc or /iispost.php correlation",

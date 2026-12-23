@@ -1,0 +1,16 @@
+// TEMPLATE: replace YourProxyTlsTable and map the fields below to your outbound proxy/TLS schema.
+// Hostname and TlsSni must be parsed hostnames, not entire URLs or IP-resolved aliases.
+// XNemesisToken is the retained request header value; do not project its contents.
+let Since = datetime(2026-12-08T00:00:00Z);
+let Relay = "nemesis-relay.infraestrutura-dab.workers.dev";
+YourProxyTlsTable
+| where TimeGenerated between (Since .. now())
+| extend HttpHost = trim_end(@"\.", tolower(tostring(Hostname))),
+    SniHost = trim_end(@"\.", tolower(tostring(TlsSni))),
+    Token = tostring(XNemesisToken)
+| extend HostMatch = HttpHost == Relay, SniMatch = SniHost == Relay,
+    TokenPost = tostring(HttpMethod) =~ "POST" and isnotempty(Token) and Token != "-"
+| where HostMatch or SniMatch or TokenPost
+| project TimeGenerated, SourceIp, DestinationIp, DestinationPort, HttpHost, SniHost,
+    HttpMethod, HostMatch, SniMatch, TokenPost
+| order by TimeGenerated asc

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.1 - 2026-12-23
+
+- Rechecked HarfangLab, Unit 42 and AhnLab: the relay domain, Sorry IP and three exploit-client User-Agents were already registered; no duplicate indicators were added. HarfangLab independently confirms the specific worker's script delivery and exfiltration roles.
+- Added a Sysmon 22 exact DNS and outbound Sysmon 3 TCP/80 hunting query, a schema-mapped proxy/TLS template and POST plus `X-Nemesis-Token` correlation for retained custom HTTP headers. Added positive and negative local parser tests.
+- Highlighted the existing IIS-to-MSBuild plus DeviceHealth project correlation. Detections are locally derived and not production tested; authorized analysis, scanning or application builds can match. The register remains at 902 unique values.
+
 ## 1.17 - 2026-12-23
 
 - Added Unit 42's exact Sorry payload URL and ransom-note SHA-256; the existing beacon IP is also reported as a payload host and exploit source.
