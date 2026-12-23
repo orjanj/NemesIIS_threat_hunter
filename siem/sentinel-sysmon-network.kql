@@ -1,0 +1,20 @@
+// Sentinel WindowsEvent with Sysmon EventData. Requires Sysmon DNS 22 and network 3 ingestion.
+// Exact DNS name and outbound TCP/80 destination only. DNS results do not prove a connection.
+let Since = datetime(2026-12-08T00:00:00Z);
+WindowsEvent
+| where TimeGenerated between (Since .. now())
+| where Provider == "Microsoft-Windows-Sysmon" and EventID in (3, 22)
+| extend QueryName = trim_end(@"\.", tolower(tostring(EventData.QueryName))),
+    DestinationIp = tostring(EventData.DestinationIp),
+    DestinationPort = toint(EventData.DestinationPort),
+    Protocol = tostring(EventData.Protocol), Initiated = tostring(EventData.Initiated)
+| where (EventID == 22 and QueryName == "nemesis-relay.infraestrutura-dab.workers.dev")
+    or (EventID == 3 and DestinationIp == "198.211.104.54" and DestinationPort == 80
+        and Protocol in~ ("tcp", "6") and Initiated in~ ("true", "1"))
+| extend HuntReason = iff(EventID == 22,
+    "HarfangLab credential-stealer distribution/exfiltration relay DNS query; authorized analysis can match",
+    "Unit 42 Sorry payload host and encryptor communication destination; validate direction and context")
+| project TimeGenerated, Computer, EventID, Image = tostring(EventData.Image),
+    ProcessGuid = tostring(EventData.ProcessGuid), QueryName, DestinationIp, DestinationPort,
+    Protocol, Initiated, HuntReason
+| order by TimeGenerated asc

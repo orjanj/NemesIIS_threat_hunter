@@ -26,6 +26,13 @@ Categories:
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
+## Corroboration and detection coverage 2026-12-24 (1.18.1)
+
+- HarfangLab case 2 independently confirms that the already-registered `nemesis-relay.infraestrutura-dab.workers.dev` distributed `nc.ps1` and served as an exfiltration relay. Match the exact DNS name, parsed proxy host or TLS SNI, not the shared `workers.dev` parent. Its credential stealer used HTTP POST with an `X-Nemesis-Token` header; this is a locally derived hunting correlation and authorized analysis can match. TLS inspection and explicit custom-header logging are required; default IIS W3C does not retain the header, and inbound IIS logs do not establish outbound exfiltration. Raw retained HTTP evidence may contain sensitive tokens.
+- Unit 42 independently corroborates the existing `198.211.104.54` as Sorry payload infrastructure and encryptor communication, as well as an exploit source. Search outbound TCP/80 separately from inbound source activity. `w3wp.exe -> MSBuild.exe` and the narrower `DeviceHealth_*\project.xml` pattern are already implemented; custom application builds can match and a missing command line does not exclude execution.
+- AhnLab observed `nemesiis-go`, `nemesiis/2.0` and `nemesiis-cve-2026-142748-poc` in honeypot requests. All are already in the register and existing IIS searches; authorized scanners can produce the same strings and a match does not prove compromise.
+- These are additions to coverage against available historical reporting, not new observations. Queries and detection correlations are not production tested; the register remains at **905 unique values**.
+
 ## Indicator refresh 2026-12-23 (1.18)
 - Field Effect's current campaign write-up reports a second-stage attempt to stop an existing `win.exe`, download `http://160.119.71.127/bins/win.exe` to a user temporary directory, and start it. The IP and exact URL were already registered from AhnLab; Field Effect's report corroborates the delivery context. Its honeypot confirms an attempt only—not a successful download or execution. `win.exe` is a generic filename and remains correlation-only. Hunt for `w3wp.exe` → PowerShell plus `win.exe` creation under a temporary path and related outbound traffic; filename alone is not a compromise verdict.
 - Field Effect's `X-Nemesis: ok` is a response-header execution-check indicator. It requires extended HTTP response-header logging and is a correlation lead; a marker response does not establish a successful download or later stage. Default IIS W3C logging does not capture arbitrary response headers.

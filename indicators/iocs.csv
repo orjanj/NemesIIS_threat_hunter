@@ -236,7 +236,7 @@ ipv4,15.235.234.199,mining-pool,correlation,acronis,netsvc.exe miner connection 
 domain,greedycat.oss-cn-hongkong.aliyuncs.com,payload-host,reported-malicious,acronis,WDSEnum side-load host; specific hostname only; not all aliyuncs.com
 domain,relay.coral-86.eu.org,relay,reported-malicious,acronis,nms collector relay
 domain,nemesis-relay.coral-86-2.workers.dev,relay,reported-malicious,acronis,nms backup relay; specific worker only; not all workers.dev
-domain,nemesis-relay.infraestrutura-dab.workers.dev,relay,reported-malicious,acronis,nms collector launcher nc.ps1; specific worker only
+domain,nemesis-relay.infraestrutura-dab.workers.dev,relay,reported-malicious,acronis,nc.ps1 distribution and exfiltration relay also reported by HarfangLab; exact worker only
 sha256,a7692814db37ec6303d619f95f42d0448986cd588cd896613f4cc2111a983e53,stealer,reported-malicious,acronis,p.ps1 infostealer build
 sha256,d2fcf28897ddc2137141d838b734664ff7592e03fcd467a433a51cb4976b4fb1,miner,reported-malicious,acronis,wx.exe (XMRig)
 sha256,70845295fef0c8939d1e3ee5700558f5a941b4fb680a1b899063cb0a26904f64,driver,correlation,acronis,Dropped driver (BYOVD candidate)

@@ -46,7 +46,8 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
     or IisNotepad or IisCloudflareTxt or IisSecondStageWinExe
     or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker
     or RansomwareDeviceHealth or TempSvchost
-| extend HuntReason = case(IisSecondStageWinExe, "Field Effect second-stage download attempt; correlate FileCreated win.exe under TEMP; honeypot does not confirm download or execution",
+| extend HuntReason = case(WorkerChild and RansomwareDeviceHealth, "IIS worker launched MSBuild with DeviceHealth project.xml; authorized builds can match",
+    IisSecondStageWinExe, "Field Effect second-stage download attempt; correlate FileCreated win.exe under TEMP; honeypot does not confirm download or execution",
     KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
     WebrootSecretDiscovery, "Potential database/application secret search in IIS/webroot context; authorized audits can match",

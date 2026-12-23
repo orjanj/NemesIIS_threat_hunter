@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.1 - 2026-12-24
+
+- Rechecked HarfangLab, Unit 42 and AhnLab: the relay domain, Sorry IP and three exploit-client User-Agents were already registered; no duplicate indicators were added. HarfangLab independently confirms the specific worker's script delivery and exfiltration roles.
+- Added a Sysmon 22 exact DNS and outbound Sysmon 3 TCP/80 hunting query, a schema-mapped proxy/TLS template and POST plus `X-Nemesis-Token` correlation for retained custom HTTP headers. Added positive and negative local parser tests.
+- Highlighted the existing IIS-to-MSBuild plus DeviceHealth project correlation. Detections are locally derived and not production tested; authorized analysis, scanning or application builds can match. The register remains at 905 unique values.
+
 ## 1.18 - 2026-12-23
 
 - Corroborated the already-registered `160.119.71.127` and `/bins/win.exe` URL with Field Effect's second-stage delivery attempt. Added the response marker `X-Nemesis: ok`, contextual `win.exe` filename, and HarfangLab's numeric `nemesis_part_<NN>.txt` temporary-staging pattern. Honeypot telemetry confirms an attempt only, not successful download or execution.
