@@ -1,5 +1,5 @@
 // Microsoft Defender XDR advanced hunting. Requires process and image-load telemetry.
-// Correlates Microsoft-observed compile/load evidence with a child of the same IIS worker within 10 seconds.
+// Correlates a .NET compiler event with a shell child of the same IIS worker within one second.
 let Since = datetime(2026-12-08T00:00:00Z);
 let WorkerChildren = DeviceProcessEvents
     | where Timestamp between (Since .. now())
@@ -15,10 +15,10 @@ let WorkerChildren = DeviceProcessEvents
         ChildProcessId = ProcessId;
 let CompilerMatches = DeviceProcessEvents
     | where Timestamp between (Since .. now())
-    | where InitiatingProcessFileName =~ "w3wp.exe" and FileName =~ "vbc.exe"
+    | where InitiatingProcessFileName =~ "w3wp.exe" and FileName in~ ("vbc.exe", "csc.exe")
     | project DeviceId, DeviceName, WorkerProcessId = InitiatingProcessId,
-        WorkerCreationTime = InitiatingProcessCreationTime,
-        EvidenceTime = Timestamp, CompileEvidence = "w3wp.exe launched vbc.exe";
+        WorkerCreationTime = InitiatingProcessCreationTime, EvidenceTime = Timestamp,
+        CompileEvidence = strcat("w3wp.exe launched ", FileName);
 let LoadMatches = DeviceImageLoadEvents
     | where Timestamp between (Since .. now())
     | where InitiatingProcessFileName =~ "w3wp.exe"
@@ -28,8 +28,7 @@ let LoadMatches = DeviceImageLoadEvents
         EvidenceTime = Timestamp, CompileEvidence = strcat("w3wp.exe loaded ", FileName);
 union CompilerMatches, LoadMatches
 | join kind=inner WorkerChildren on DeviceId, WorkerProcessId, WorkerCreationTime
-| where ChildTime between (EvidenceTime .. EvidenceTime + 10s)
-    or EvidenceTime between (ChildTime .. ChildTime + 10s)
+| where ChildTime between (EvidenceTime .. EvidenceTime + 1s)
 | project EvidenceTime, ChildTime, DeviceName, WorkerProcessId, CompileEvidence,
     Child, ChildCommandLine, ChildProcessId
 | order by EvidenceTime asc

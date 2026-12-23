@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16 - 2026-12-23
+
+- Added same-worker Defender correlation for `w3wp.exe` -> `vbc.exe`/`csc.exe` followed by a suspicious child process within one second.
+- Narrowed the Security 4698 DeviceHealth task detection to the reported task path plus `RegistrationTrigger` and `MSBuild.exe`, while retaining task deletion as a historical lead.
+- Added explicit Sysmon correlations for IIS-created `zz_probe.txt`/`win_upd.aspx` under the IIS web root and `C:\Windows\Temp\svchost.exe`, with process/network follow-up guidance.
+- Added source-reviewed cloud-credential, process-blind machine-key theft, dynamic Polygon C2, custom-header, unsupported Server 2012/2012 R2, and EtherHiding response context without treating generic artifacts or status 500 as standalone compromise proof.
+- The indicator register remains at 876 unique values; the new report details were deduplicated against existing indicators and behavioral rules.
+
 ## 1.15 - 2026-12-22
 
 - Added Unit 42's `168.144.137.247` as a correlation-only attack-source observation against an Exchange honeypot during Sorry-ransomware activity. Other supplied IPs, hashes and host artifacts were already represented; the register now contains 876 unique values.

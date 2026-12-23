@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-22**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-23**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -40,6 +40,18 @@ The register stores one row per type/value, selecting a specific source rather t
 - Other supplied network and host indicators were already represented in the register, including the Talos delivery host, the HarfangLab webshell/probe names, N-able ARTEX infrastructure and hash, and Unit 42's `198.211.104.54`.
 
 The register now contains **876 unique values**.
+
+## Findings reviewed 2026-12-23
+
+- Huntress's DeviceHealth detection remains represented by the `DeviceHealth_*` directory, `DeviceHealth_marker_*.txt`, `.tmpab` and `.tmpac` rows. Historical Security 4698 is now narrowed to a DeviceHealth task path containing both `RegistrationTrigger` and `MSBuild.exe`; legitimate administrative tasks remain a false-positive case. Security 4699 deletion events retain the path-only historical pivot.
+- Unit 42's PHOENIX `preStartInitList.web`, `iisexpress_worker.exe` miner masquerade and ASP.NET-cache DLL-load pivots were already present. The file/process/network controls remain leads because ordinary ASP.NET compilation can use the same cache locations.
+- HarfangLab's `zz_probe.txt` and `win_upd.aspx` values are already in the register. Sysmon 11 now reports them as a higher-value correlation only when `w3wp.exe` creates the file below `\inetpub\wwwroot\`; legitimate write tests and deployment updates can match.
+- Field Effect's custom `X-C`, `X-Cmd`, `X-NT` and `X-NemesIIS` request-header behavior is implemented where WAF/proxy/custom W3C logging retains the field. `X-NemesIIS` is restricted to hexadecimal values; all arbitrary headers require non-default logging and are not compromise proof. Existing HTTP 500 and latency pivots remain insufficient without endpoint correlation.
+- Datadog's `C:\Windows\Temp\svchost.exe` is retained as an exact file/process lead and correlated with process execution and network follow-up. EtherHiding C2 can be resolved dynamically through Polygon, so static domain lists alone are incomplete.
+- SentinelOne's 13-request machine-key theft demonstrates a process-blind scenario without a command shell. Investigators must retain HTTP/WAF evidence and include identity and cloud-credential review rather than requiring endpoint process telemetry.
+- Lupovis's PowerShell credential-stealer analysis adds Cloudflare Workers/cloud-identity context. The existing IIS-to-PowerShell `*.trycloudflare.com` download correlation remains a behavioral lead, not a claim that the parent service is malicious.
+- Artemis's `w3wp.exe -> vbc.exe|csc.exe -> shell` sequence is now represented in Defender XDR as a same-worker, one-second correlation. Normal compilation and authorized scripts can match.
+- Sophos's report that Windows Server 2012/2012 R2 are affected without an available security update is retained as unverified response guidance pending MSRC cross-checking. Prioritize isolation or migration; do not report unsupported systems as patched.
 
 ## Indicators and correlations added 2026-12-20
 
@@ -258,7 +270,7 @@ A SANS ISC diary reported a malware upload from one source IP, but the diary was
 
 ## Microsoft, ACSC and Divert reporting reviewed 2026-12-12
 
-Microsoft's December 11 guidance confirms observed ARTEX use in CVE-2026-142748 attacks. Its endpoint hunt correlates, within the same IIS worker, ASP.NET compilation (`vbc.exe` or an `App_Web_*.dll` load) with an unexpected child process within 10 seconds. This is a high-value correlation, not a standalone verdict: normal ASP.NET compilation can match. Microsoft's Defender query uses process and image-load telemetry; Sysmon Event ID 1 and 7 can provide analogous events when configured. The local hunter does not implement this timed correlation.
+Microsoft's December 11 guidance confirms observed ARTEX use in CVE-2026-142748 attacks. Its endpoint hunt correlates, within the same IIS worker, ASP.NET compilation (`vbc.exe`, `csc.exe` or an `App_Web_*.dll` load) with an unexpected child process within one second. This is a high-value correlation, not a standalone verdict: normal ASP.NET compilation can match. Microsoft's Defender query uses process and image-load telemetry; Sysmon Event ID 1 and 7 can provide analogous events when configured. The local hunter does not implement this timed correlation.
 
 For CVE-2026-105519, Microsoft recommends reviewing IIS request telemetry for cookieless `(X(` and traversal shapes, including `WebResource.axd` access, and correlating with unexpected protected-page access, IIS errors or crashes. The request may leave no on-disk artifact. This is related context only; the register and hunter remain focused on CVE-2026-142748 and do not claim to implement Microsoft's full detection query.
 

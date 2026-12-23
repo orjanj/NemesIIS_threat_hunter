@@ -151,7 +151,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator '3942c2478e7505d4bf14cbd6d7950ae80eca21d4e074137fa564f769993391ec' $iocs | Where-Object type -eq 'sha256').Count -eq 1) 'SOCRadar PDF SHA-256'
     Assert-True (@(Test-NemesProcess 'C:\Windows\System32\cmd.exe' 'C:\Windows\System32\inetsrv\W3WP.EXE' '') -contains 'IIS-SUSPICIOUS-CHILD') 'Case-insensitive parent relationship without command-line logging'
     Assert-True (@(Test-NemesProcess 'whoami.exe' 'w3wp.exe' 'whoami') -contains 'IIS-SUSPICIOUS-CHILD') 'Direct discovery child without cmd'
-    Assert-True (@(Test-NemesProcess 'vbc.exe' 'w3wp.exe' '') -contains 'IIS-VB-COMPILER') 'VB compiler is a low-specificity lead'
+    Assert-True (@(Test-NemesProcess 'vbc.exe' 'w3wp.exe' '') -contains 'IIS-DOTNET-COMPILER') 'VB compiler is a low-specificity lead'
+    Assert-True (@(Test-NemesProcess 'csc.exe' 'w3wp.exe' '') -contains 'IIS-DOTNET-COMPILER') 'C# compiler is a low-specificity lead'
     Assert-True (@(Test-NemesProcess 'MSBuild.exe' 'w3wp.exe' 'MSBuild.exe') -contains 'IIS-MSBUILD-CHILD') 'IIS worker launching MSBuild'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd.exe /c echo artex-1234') -contains 'PROCESS-ARTEX-ECHO') 'ARTEX echo command under IIS ancestry'
     Assert-True (-not (@(Test-NemesProcess 'cmd.exe' 'explorer.exe' 'cmd.exe /c echo artex-1234') -contains 'PROCESS-ARTEX-ECHO')) 'ARTEX echo requires IIS ancestry'
@@ -169,6 +170,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY C:\temp\notes.txt').Count -eq 0) 'AWS search without IIS webroot is not the campaign rule'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'w3wp.exe' 'findstr /s /i connectionStrings C:\inetpub\wwwroot\*') -contains 'PROCESS-WEBROOT-SECRET-DISCOVERY') 'Huntress database-secret search under IIS ancestry'
     Assert-True (@(Test-NemesProcess 'findstr.exe' 'explorer.exe' 'findstr password C:\temp\notes.txt').Count -eq 0) 'Generic password search outside IIS is not the campaign rule'
+    Assert-True (Test-NemesReportedWebRootWrite 'w3wp.exe' 'C:\inetpub\wwwroot\zz_probe.txt') 'IIS worker writes reported web-root probe file'
+    Assert-True (Test-NemesReportedWebRootWrite 'w3wp.exe' 'C:\inetpub\wwwroot\site\win_upd.aspx') 'IIS worker writes reported web-root shell name'
+    Assert-True (-not (Test-NemesReportedWebRootWrite 'powershell.exe' 'C:\inetpub\wwwroot\win_upd.aspx')) 'Web-root write requires IIS worker context'
     Assert-True (@(Test-NemesProcess 'C:\ProgramData\ASPNET_Cache\iisexpress_worker.exe' 'services.exe' '') -contains 'PHOENIX-XMRIG-PROCESS') 'PHOENIX worker process path'
     Assert-True (Test-NemesTaskEvent 4698 '\UpdateIntegrity' '<Command>datacheck.js</Command>') 'Huntress UpdateIntegrity task creation'
     Assert-True (Test-NemesTaskEvent 4702 '\UpdateIntegrity' '<Command>datacheck.js</Command>') 'Huntress UpdateIntegrity task update'
@@ -180,6 +184,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (Test-NemesAutohuntTaskName '\Microsoft\Windows\WinDefUpd') 'Autohunt WinDefUpd task'
     Assert-True (Test-NemesAutohuntTaskName 'WinDefUpdBoot') 'Autohunt WinDefUpdBoot task'
     Assert-True (-not (Test-NemesAutohuntTaskName 'WinDefUpdate')) 'Similar task name is not the reported task'
+    $deviceTask = '<Task><Triggers><RegistrationTrigger /></Triggers><Actions><Exec><Command>MSBuild.exe</Command><Arguments>C:\ProgramData\DeviceHealth_ab12\project.xml</Arguments></Exec></Actions></Task>'
+    Assert-True (Test-NemesDeviceHealthTask 4698 '\Microsoft\Windows\DeviceHealth\Loader' $deviceTask) 'DeviceHealth registration trigger and MSBuild task'
+    Assert-True (-not (Test-NemesDeviceHealthTask 4698 '\Microsoft\Windows\DeviceHealth\Loader' '<Task><Command>other.exe</Command></Task>')) 'DeviceHealth task path alone is not the 4698 ransomware rule'
+    Assert-True (Test-NemesDeviceHealthTask 4699 '\Microsoft\Windows\DeviceHealth\Loader' '') 'DeviceHealth task deletion remains a historical pivot'
     foreach ($name in @('WinComponent', '\WinUpdate', '\Microsoft\Windows\WinWatchdog')) {
         Assert-True (Test-NemesReportedTaskName $name) "Reported ARTEX task $name"
     }
