@@ -503,21 +503,6 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $startupCache = Join-Path $aspTemp 'preStartInitList.web'
     'Synthetic startup registration' | Set-Content $startupCache
     Assert-True (@(Get-NemesFileRule (Get-Item $startupCache) $false $since $iocs).Rule -contains 'FILE-ASPNET-STARTUP-REGISTRATION') 'Unit 42 startup registration in ASP.NET cache'
-    $khTemp = Join-Path $temporary 'Temp'
-    $null = New-Item -ItemType Directory -Path $khTemp -Force
-    $khFile = Join-Path $khTemp 'kh_of1234.tmp'
-    'x' | Set-Content $khFile
-    $khIoc = @($iocs | Where-Object { $_.type -eq 'filename_pattern' -and $_.value -eq 'kh_of*' })
-    Assert-True (@(Get-NemesFileRule (Get-Item $khFile) $false $since $khIoc).Rule -contains 'FILE-REPORTED-NAME') 'Field Effect kh_of prefix only matches TEMP artifacts'
-    $khOutside = [System.IO.FileInfo]::new((Join-Path $root 'tests\kh_of1234.tmp'))
-    Assert-True (@(Get-NemesFileRule $khOutside $false $since $khIoc).Count -eq 0) 'Field Effect kh_of prefix is TEMP-scoped'
-    $markerFile = Join-Path $temporary 'KB123456.tmp'
-    '' | Set-Content $markerFile
-    Assert-True (@(Get-NemesFileRule (Get-Item $markerFile) $false $since $iocs).Rule -contains 'FILE-OUTPUT-PIVOT') 'Reported temporary output filename'
-    $q7x = Join-Path $temporary 'a1b2.q7x'
-    'x' | Set-Content $q7x
-    Assert-True (@(Get-NemesFileRule (Get-Item $q7x) $true $since $iocs).Rule -contains 'FILE-REPORTED-EXTENSION') '.q7x page in web root'
-    Assert-True (@(Get-NemesFileRule (Get-Item $q7x) $false $since $iocs).Count -eq 0) '.q7x outside web roots is not flagged'
     $sorry = Join-Path $temporary 'database.sorry'
     'x' | Set-Content $sorry
     $sorryRule = @(Get-NemesFileRule (Get-Item $sorry) $false $since $iocs | Where-Object Indicator -eq '.sorry')

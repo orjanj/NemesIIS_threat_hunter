@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18 - 2026-12-23
+
+- Corroborated the already-registered `160.119.71.127` and `/bins/win.exe` URL with Field Effect's second-stage delivery attempt. Added the response marker `X-Nemesis: ok`, contextual `win.exe` filename, and HarfangLab's numeric `nemesis_part_<NN>.txt` temporary-staging pattern. Honeypot telemetry confirms an attempt only, not successful download or execution.
+- Added HarfangLab's numeric `nemesis_part_<NN>.txt` temporary-staging pattern and its path-scoped file hunt; added the correlated IIS/PowerShell file-creation behavior to local and Defender XDR hunting.
+- Extended Sentinel and Elastic Unicode request detection to U+FF02 (`%EF%BC%82`) and added Sentinel response-header hunting for `X-Nemesis: ok` when custom response-header logging is configured.
+- Rechecked Field Effect, Unit 42, Huntress, HarfangLab, SentinelOne, NCSC-NL, Zeek and Wazuh. Unit 42's Sorry/FinalNimAgent/Mallox details and Huntress task artifacts were already represented; Wazuh's vulnerability inventory blind spot is documented. NCSC PDF text extraction failed, so its supplied guidance remains explicitly qualified.
+- The register now contains 905 unique values. Detection rules remain hunting leads and are not production-tested.
+
 ## 1.17 - 2026-12-23
 
 - Added Unit 42's exact Sorry payload URL and ransom-note SHA-256; the existing beacon IP is also reported as a payload host and exploit source.
