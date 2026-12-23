@@ -318,7 +318,7 @@ function Read-EventSource {
                     }
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
-                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO')) { 'High' } else { 'Warning' }
+                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO', 'PROCESS-TEMP-TDGATE-PIVOT')) { 'High' } else { 'Warning' }
                         $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                             elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                             elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
@@ -380,6 +380,14 @@ function Read-EventSource {
                         Add-Finding 'SYSMON-REPORTED-TEMP-ARTIFACT' $location "Image=$($data['Image']) TargetFilename=$($data['TargetFilename'])" -TimeUtc $time -SourceId 'ahnlab;cognna'
                     }
                     if ($event.Id -eq 11 -and
+                        (Test-NemesReportedWebRootWrite ([string]$data['Image']) ([string]$data['TargetFilename']))) {
+                        Add-Finding 'SYSMON-IIS-WEBROOT-PROBE-ARTIFACT' $location "Image=$($data['Image']) TargetFilename=$($data['TargetFilename']); correlate with the request and process chain" -TimeUtc $time -Severity 'High' -SourceId 'harfanglab'
+                    }
+                    if ($event.Id -eq 11 -and
+                        [string]$data['TargetFilename'] -ieq 'C:\Windows\Temp\svchost.exe') {
+                        Add-Finding 'SYSMON-TEMP-SVCHOST-CREATION' $location "Image=$($data['Image']) TargetFilename=$($data['TargetFilename']); correlate with process execution and outbound network events" -TimeUtc $time -Severity 'High' -SourceId 'datadog-security-labs'
+                    }
+                    if ($event.Id -eq 11 -and
                         [string]$data['TargetFilename'] -match '(?i)(Temporary ASP\.NET Files|ASPNET_Cache)[\\/]' -and
                         [System.IO.Path]::GetFileName([string]$data['TargetFilename']) -ieq 'preStartInitList.web') {
                         Add-Finding 'ASPNET-STARTUP-REGISTRATION-CHANGE' $location "TargetFilename=$($data['TargetFilename']); correlate registered and loaded assemblies" -TimeUtc $time -SourceId 'unit42'
@@ -418,7 +426,7 @@ function Read-EventSource {
                     if ($event.Id -eq 1309 -and $text -match '(?i)leading \.\. to exit above the top directory') {
                         Add-Finding 'ASPNET-1309-TRAVERSAL' $location $text -TimeUtc $time -SourceId 'coralogix'
                     }
-                    if ($event.Id -in @(4698, 4699) -and $text -match '(?i)\\Microsoft\\Windows\\DeviceHealth\\') {
+                    if ($event.Id -in @(4698, 4699) -and (Test-NemesDeviceHealthTask $event.Id ([string]$data['TaskName']) $taskContent)) {
                         Add-Finding 'TASK-DEVICEHEALTH-RANSOMWARE' $location $text -Severity 'High' -TimeUtc $time -SourceId 'huntress'
                     }
                     foreach ($rule in @(Test-NemesRequest $text)) {
@@ -506,7 +514,7 @@ Invoke-Section 'Current processes and TCP connections' {
             if ($parent.CreationDate -le $process.CreationDate) { $parentName = $parent.Name }
         }
         foreach ($rule in @(Test-NemesProcess ([string]$process.Name) $parentName ([string]$process.CommandLine))) {
-            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO')) { 'High' } else { 'Warning' }
+            $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO', 'PROCESS-TEMP-TDGATE-PIVOT')) { 'High' } else { 'Warning' }
             $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                 elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                 elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
@@ -844,7 +852,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.14'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.16'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

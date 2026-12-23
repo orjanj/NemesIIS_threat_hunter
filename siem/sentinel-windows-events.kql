@@ -24,7 +24,7 @@ WindowsEvent
 | where (EventID == 4663 and Image endswith @"\w3wp.exe"
         and ObjectName contains @"\WinSxS\" and ObjectName endswith @"\default.aspx")
     or (Parent endswith @"\w3wp.exe"
-        and Image matches regex @"(?i)\\(vbc|msbuild|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
+        and Image matches regex @"(?i)\\(vbc|csc|msbuild|cmd|powershell|pwsh|sqlps|whoami|hostname|ipconfig|certutil|curl|findstr|reg|schtasks)\.exe$")
         or (Parent endswith @"\w3wp.exe"
             and Image matches regex @"(?i)\\(powershell|pwsh)\.exe$"
             and CommandLine matches regex @"(?i)(?:https?://)?[^/\s]+\.trycloudflare\.com[^\s]*"
@@ -44,8 +44,12 @@ WindowsEvent
         and CommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)")
     or (Image endswith @"\MSBuild.exe"
         and CommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b")
-    or (EventID in (4698, 4699)
-        and strcat(TaskName, " ", TaskContent) contains @"\Microsoft\Windows\DeviceHealth\")
+    or (EventID == 4698
+        and strcat(TaskName, " ", TaskContent) contains @"\Microsoft\Windows\DeviceHealth\"
+        and TaskContent contains "RegistrationTrigger"
+        and TaskContent contains "MSBuild.exe")
+    or (EventID == 4699
+        and TaskName contains @"\Microsoft\Windows\DeviceHealth\")
     or (EventID in (4698, 4702)
         and TaskName contains "UpdateIntegrity"
         and TaskContent contains "datacheck.js")
@@ -99,6 +103,11 @@ WindowsEvent
     or (EventID == 11
         and Image endswith @"\w3wp.exe"
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]inetpub[\\]wwwroot[\\](?:.*[\\])?nms[0-9a-f]+\.txt$")
+    or (EventID == 11
+        and Image endswith @"\w3wp.exe"
+        and tostring(EventData.TargetFilename) matches regex @"(?i)^.:\\inetpub\\wwwroot\\(?:.*\\)?(zz_probe\.txt|win_upd\.aspx)$")
+    or (EventID == 11
+        and tostring(EventData.TargetFilename) =~ @"C:\Windows\Temp\svchost.exe")
     or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](Temporary ASP\.NET Files|ASPNET_Cache)[\\](?:.*[\\])?preStartInitList\.web$")
     or (EventID == 7

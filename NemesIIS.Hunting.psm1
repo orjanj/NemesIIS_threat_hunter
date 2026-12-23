@@ -250,6 +250,14 @@ function Test-NemesEdgeUpdateTask {
         $TaskContent -match '(?i)(^|[\\/>])run\.cmd(?:["\s<]|$)'
 }
 
+function Test-NemesDeviceHealthTask {
+    param([int]$EventId, [AllowEmptyString()][string]$TaskName, [AllowEmptyString()][string]$TaskContent)
+    $content = "$TaskName $TaskContent"
+    if ($content -notmatch '(?i)\\Microsoft\\Windows\\DeviceHealth\\') { return $false }
+    return $EventId -eq 4699 -or
+        ($EventId -eq 4698 -and $content -match '(?i)RegistrationTrigger' -and $content -match '(?i)MSBuild\.exe')
+}
+
 function Test-NemesAccountEvent {
     param([int]$EventId, [AllowEmptyString()][string]$TargetUserName, [AllowEmptyString()][string]$MemberName)
     return ($EventId -eq 4720 -and $TargetUserName -ieq 'nmsadm') -or
@@ -266,7 +274,7 @@ function Test-NemesProcess {
     $name = ($Image -split '[/\\]')[-1]
     $parent = ($ParentImage -split '[/\\]')[-1]
     if ($parent -ieq 'w3wp.exe') {
-        if ($name -ieq 'vbc.exe') { 'IIS-VB-COMPILER' }
+        if ($name -in @('vbc.exe', 'csc.exe')) { 'IIS-DOTNET-COMPILER' }
         elseif ($name -ieq 'msbuild.exe') { 'IIS-MSBUILD-CHILD' }
         elseif ($name -in @('powershell.exe', 'pwsh.exe') -and
             $CommandLine -match '(?i)(?:https?://)?[^/\s]+\.trycloudflare\.com[^\s]*' -and
@@ -378,6 +386,12 @@ function Test-NemesTemporaryArtifact {
     return ($Path -match '(?i)[\\/](?:Windows[\\/])?Temp[\\/](?:nms|nn\.txt)$' -or
         $Path -match '(?i)^[A-Za-z]:[\\/]Windows[\\/]Temp[\\/][oe]$') -and
         ($name -in @('nms', 'nn.txt', 'o', 'e'))
+}
+
+function Test-NemesReportedWebRootWrite {
+    param([AllowEmptyString()][string]$Image, [AllowEmptyString()][string]$Path)
+    return ($Image -split '[/\\]')[-1] -ieq 'w3wp.exe' -and
+        $Path -match '(?i)[\\/]inetpub[\\/]wwwroot[\\/](?:.*[\\/])?(zz_probe\.txt|win_upd\.aspx)$'
 }
 
 function ConvertFrom-NemesEventXml {
@@ -875,7 +889,7 @@ function ConvertTo-NemesCsvSafeRecord {
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesIpv4InCidr,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
-    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesTemporaryArtifact, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesDeviceHealthTask, Test-NemesTemporaryArtifact, Test-NemesReportedWebRootWrite, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

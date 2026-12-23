@@ -24,26 +24,30 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
             or ProcessCommandLine contains @"\inetpub\"
             or ProcessCommandLine contains "webroot")
         and ProcessCommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)",
+    TempSvchost = FileName =~ "svchost.exe"
+        and FolderPath =~ @"C:\Windows\Temp",
     CampaignMarker = ProcessCommandLine has_any ("NEMESIIS", "ENDNMSS")
         or ProcessCommandLine contains "ARTEX-P5-"
         or (WorkerChild and ProcessCommandLine matches regex @"(?i)\becho\s+artex-[0-9]+\b"),
     RansomwareDeviceHealth = FileName =~ "MSBuild.exe"
         and ProcessCommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b"
 | where (WorkerChild and FileName in~ (
-    "vbc.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "sqlps.exe",
+    "vbc.exe", "csc.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "sqlps.exe",
     "whoami.exe", "hostname.exe", "ipconfig.exe", "net.exe", "net1.exe",
     "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
     or (WorkerChild and FileName =~ "MSBuild.exe")
     or IisNotepad or IisCloudflareTxt
-    or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker or RansomwareDeviceHealth
+    or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker
+    or RansomwareDeviceHealth or TempSvchost
 | extend HuntReason = case(KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
     WebrootSecretDiscovery, "Potential database/application secret search in IIS/webroot context; authorized audits can match",
     RansomwareDeviceHealth, "Huntress DeviceHealth ransomware MSBuild project",
+    TempSvchost, "Reported C:\\Windows\\Temp\\svchost.exe payload path; correlate file creation and outbound network events",
     IisCloudflareTxt, "Huntress-observed IIS PowerShell TXT download from trycloudflare.com; execution success is not established",
     CampaignMarker, "Campaign marker; authorized testing can match",
-    FileName =~ "vbc.exe", "Compiler lead; normal ASP.NET compilation can match",
+    FileName in~ ("vbc.exe", "csc.exe"), "Compiler lead; normal ASP.NET compilation can match",
     FileName =~ "MSBuild.exe" and WorkerChild, "IIS worker launched MSBuild; strong compromise indicator, custom build environments can match",
     IisNotepad, "Sophos-observed w3wp.exe to argument-less notepad.exe follow-on correlation; correlate with 192.163.172.224 network activity",
     "Unexpected direct IIS child")
