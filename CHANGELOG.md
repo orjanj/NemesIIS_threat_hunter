@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17 - 2026-12-23
+
+- Added Unit 42's exact Sorry payload URL and ransom-note SHA-256; the existing beacon IP is also reported as a payload host and exploit source.
+- Added Microsoft Autohunt loader/worm hashes and alternate domain, ESET Autohunt SHA-1 and network indicators, AhnLab production attack-source and honeypot download leads, Blackpoint's FleetAgent WebSocket endpoint, and Sophos Sorry and miner indicators. The register now contains 902 unique values.
+- Preserved source-IP and generic filename matches as correlation leads. The previously implemented IIS-to-MSBuild rule is not production tested; a negative probe is not evidence that a server is patched or uncompromised.
+- Checked reachability of registered source URLs and reviewed selected source content; blocked, rate-limited, timed-out and unreviewed sources remain coverage gaps.
+
 ## 1.16 - 2026-12-23
 
 - Added same-worker Defender correlation for `w3wp.exe` -> `vbc.exe`/`csc.exe` followed by a suspicious child process within one second.
