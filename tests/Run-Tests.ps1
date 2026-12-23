@@ -528,9 +528,12 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     $exfilFile = Join-Path $exfilTemp 'nemesis_part_01.txt'
     'Synthetic partial' | Set-Content $exfilFile
     Assert-True (@(Get-NemesFileRule (Get-Item $exfilFile) $false $since $iocs | Where-Object Indicator -eq 'nemesis_part_*.txt').Count -eq 1) 'HarfangLab numeric exfil filename is TEMP-scoped'
-    $exfilOutside = Join-Path $temporary 'nemesis_part_01.txt'
-    'Synthetic partial' | Set-Content $exfilOutside
-    Assert-True (@(Get-NemesFileRule (Get-Item $exfilOutside) $false $since $iocs | Where-Object Indicator -eq 'nemesis_part_*.txt').Count -eq 0) 'Exfil filename outside TEMP is not flagged'
+    # The test directory itself can be under Windows' Temp, so use a synthetic path
+    # rooted outside that tree without writing anywhere outside the test directory.
+    $outsidePath = [System.IO.Path]::Combine([System.IO.Path]::GetPathRoot($temporary), 'nemesiis-test-outside-temp', 'nemesis_part_01.txt')
+    $exfilOutside = [System.IO.FileInfo]::new($outsidePath)
+    Assert-True ($exfilOutside.FullName -notmatch '(?i)[\\/]Temp[\\/]') 'Synthetic outside path does not contain a TEMP directory'
+    Assert-True (@(Get-NemesFileRule $exfilOutside $false $since $iocs | Where-Object Indicator -eq 'nemesis_part_*.txt').Count -eq 0) 'Exfil filename outside TEMP is not flagged'
     $sorry = Join-Path $temporary 'database.sorry'
     'x' | Set-Content $sorry
     $sorryRule = @(Get-NemesFileRule (Get-Item $sorry) $false $since $iocs | Where-Object Indicator -eq '.sorry')
