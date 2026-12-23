@@ -121,11 +121,13 @@ filename,WinComponent.lnk,persistence,correlation,field-effect,All-users startup
 filename,zz_probe.txt,write-probe,correlation,field-effect,May be deleted after use
 filename,run.bat,mining-worm-installer,correlation,previdian-mining-worm,Low-specificity batch filename observed in NemesIIS and PHP exploit attempts; not a standalone compromise indicator
 filename,datacheck.js,scheduled-task-payload,correlation,huntress,Reported with UpdateIntegrity task; possible Pikabot activity is unconfirmed
+filename,win.exe,second-stage-payload,correlation,field-effect-evolved,Intended second-stage name in a TEMP download attempt; generic name; require IIS/PowerShell ancestry and path context
 filename,mrmcoreR.dll,dll-sideloading,correlation,huntress,Reported mcbuilder.exe DLL load; possible Pikabot activity is unconfirmed
 filename,iisexpress_worker.exe,miner,correlation,unit42,Reported XMRig masquerade under ASPNET_Cache; validate path and process behavior
 filename,preStartInitList.web,aspnet-persistence,correlation,unit42,ASP.NET startup registration list; correlate with unknown assemblies in compilation cache
 filename_pattern,kh_of*,temporary-output,correlation,field-effect,Observed Field Effect TEMP output prefix; generic temporary artifact; correlate IIS process ancestry
 filename_pattern,kh_ef*,temporary-output,correlation,field-effect,Observed Field Effect TEMP output prefix; generic temporary artifact; correlate IIS process ancestry
+filename_pattern,nemesis_part_*.txt,exfil-staging,correlation,harfanglab,Observed as TEMP\nemesis_part_<NN>.txt fallback staging; require a numeric suffix and temporary-directory context
 filepath,C:\ProgramData\winsvc.exe,persistence,correlation,field-effect,Variant E
 filepath,C:\Users\Public\nvm.exe,dropper,correlation,bitdefender-csv,Disguised image download
 filepath,C:\Users\Public\AGHelper_x64.exe,payload,correlation,field-effect,Reported path
@@ -147,6 +149,7 @@ marker,ARTEX-P5-,script-output,correlation,field-effect,Does not establish ARTEX
 marker,ENDNMSS,script-output,correlation,field-effect,Output wrapper
 marker,KH-END,execution-check,correlation,field-effect,Content marker reported in kh_of/kh_ef TEMP artifacts; inspect only with file/process context
 marker,NEMESIIS-EOF-,execution-check,correlation,sentinelone,Completion-marker prefix; correlate with surrounding command and process telemetry
+marker,X-Nemesis: ok,execution-check,correlation,field-effect-evolved,Response-header execution check; custom HTTP response-header logging required and honeypot activity does not prove execution
 marker,__EXIT__,generic-completion-marker,correlation,sentinelone,Low-specificity process completion marker; never treat as standalone proof of compromise
 ipv4,192.236.152.52,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
 ipv4,23.95.230.28,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
@@ -843,7 +846,7 @@ ipv4,177.104.169.18,reporting-infrastructure,reported-malicious,microsoft-securi
 domain,site.jiancai008.com,reporting-infrastructure,reported-malicious,microsoft-security-research,Campaign reporting hostname; match the specific host only
 domain,x.trustx.cc,reporting-infrastructure,reported-malicious,microsoft-security-research,Campaign reporting hostname; correlate with autohunt/1.0 and endpoint context
 ipv4,160.30.50.123,payload-host,reported-malicious,ahnlab,Malware and script distribution reported by AhnLab
-ipv4,160.119.71.127,payload-host,reported-malicious,ahnlab,Malware and script distribution reported by AhnLab
+ipv4,160.119.71.127,payload-host,reported-malicious,ahnlab,AhnLab reports malware distribution; Field Effect also observed attempted second-stage delivery from this host. Honeypot telemetry does not establish download or execution
 ipv4,77.239.124.139,c2,reported-malicious,ahnlab,C2 infrastructure on TCP 6488; observed in victim-server telemetry
 ipv4,85.155.14.97,command-source,reported-malicious,ahnlab,Observed source of command activity
 ipv4,91.92.47.16,command-source,reported-malicious,ahnlab,Observed source of command activity
@@ -891,7 +894,7 @@ ipv4,135.148.169.50,exploit-source,correlation,ahnlab,Reported source in a produ
 ipv4,88.198.65.106,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
 ipv4,187.127.185.244,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
 url,http://160.30.50.123/run.ps1,payload-url,reported-malicious,ahnlab,Script download in honeypot RCE activity; separate from command-source IP
-url,http://160.119.71.127/bins/win.exe,payload-url,reported-malicious,ahnlab,WinHost payload download in honeypot activity
+url,http://160.119.71.127/bins/win.exe,payload-url,reported-malicious,ahnlab,AhnLab WinHost download URL also reported in Field Effect second-stage attempt; honeypot does not establish successful download or execution
 url,http://77.239.124.139:6488/v1/bootstrap,c2-bootstrap,reported-malicious,ahnlab,Remote control agent bootstrap reported in honeypot and IIS worker telemetry
 filename,k72c0254d.aspx,webshell,correlation,ahnlab,Webshell name reported on a production server; validate file content and creation history
 url,wss://179.43.175.22.nip.io/agent,c2,reported-malicious,blackpoint,Embedded FleetAgent V8 WebSocket endpoint; wildcard DNS infrastructure may be shared

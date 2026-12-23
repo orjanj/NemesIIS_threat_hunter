@@ -1,0 +1,23 @@
+// Microsoft Defender XDR advanced hunting. Requires DeviceFileEvents.
+// Matches an IIS worker -> PowerShell -> TEMP\win.exe chain and numeric
+// HarfangLab nemesis_part_<NN>.txt artifacts under temporary directories.
+// A match is a high-value investigation lead; Field Effect's honeypot confirmed
+// a delivery attempt, not successful download or execution.
+let Since = datetime(2026-12-08T00:00:00Z);
+DeviceFileEvents
+| where Timestamp between (Since .. now())
+| where ActionType == "FileCreated"
+| where (FileName =~ "win.exe"
+    and FolderPath matches regex @"(?i)\\Temp(?:\\|$)"
+    and InitiatingProcessFileName in~ ("powershell.exe", "pwsh.exe")
+    and InitiatingProcessParentFileName =~ "w3wp.exe")
+    or (FileName matches regex @"(?i)^nemesis_part_[0-9]+\.txt$"
+        and FolderPath matches regex @"(?i)\\Temp(?:\\|$)")
+| project Timestamp, DeviceName, FolderPath, FileName, ActionType,
+    InitiatingProcessFileName, InitiatingProcessCommandLine,
+    InitiatingProcessParentFileName, InitiatingProcessParentId,
+    InitiatingProcessId, ReportId
+| extend HuntReason = case(FileName =~ "win.exe",
+    "IIS worker -> PowerShell created win.exe under TEMP; correlate with 160.119.71.127 and outbound HTTP. Delivery success is not established by honeypot reporting.",
+    "HarfangLab nemesis_part_<NN>.txt temporary staging artifact; correlate creator process and exfiltration timeline.")
+| order by Timestamp asc

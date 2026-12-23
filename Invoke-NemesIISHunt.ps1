@@ -318,10 +318,11 @@ function Read-EventSource {
                     }
                     $command = [string]$data['CommandLine']
                     foreach ($rule in @(Test-NemesProcess $image $parent $command)) {
-                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'PROCESS-ARTEX-ECHO', 'PROCESS-TEMP-TDGATE-PIVOT')) { 'High' } else { 'Warning' }
+                        $severity = if ($rule -in @('RANSOMWARE-MSBUILD-DEVICEHEALTH', 'IIS-MSBUILD-CHILD', 'IIS-POWERSHELL-CLOUDFLARE-TXT', 'IIS-SECOND-STAGE-WIN-EXE', 'PROCESS-ARTEX-ECHO', 'PROCESS-TEMP-TDGATE-PIVOT')) { 'High' } else { 'Warning' }
                         $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                             elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                             elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
+                            elseif ($rule -eq 'IIS-SECOND-STAGE-WIN-EXE') { 'field-effect-evolved' }
                             else { 'unit42;huntress;rapid7;field-effect' }
                         Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId $sourceId
                     }
@@ -374,6 +375,9 @@ function Read-EventSource {
                     }
                     if ($event.Id -eq 11 -and [string]$data['TargetFilename'] -match '(?i)[\\/]Temp[\\/]kh_(of|ef)[^\\/]*$') {
                         Add-Finding 'SYSMON-FIELDEFFECT-TEMP-OUTPUT' $location "TargetFilename=$($data['TargetFilename']); correlate with IIS process ancestry" -TimeUtc $time -SourceId 'field-effect'
+                    }
+                    if ($event.Id -eq 11 -and (Test-NemesExfilStagingFile ([string]$data['TargetFilename']))) {
+                        Add-Finding 'SYSMON-HARFANGLAB-EXFIL-STAGING' $location "TargetFilename=$($data['TargetFilename']); correlate creator ancestry and the incident timeline" -TimeUtc $time -SourceId 'harfanglab'
                     }
                     if ($event.Id -eq 11 -and
                         (Test-NemesTemporaryArtifact ([string]$data['Image']) ([string]$data['TargetFilename']))) {
@@ -852,7 +856,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.17.1'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.18.1'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')

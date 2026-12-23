@@ -13,6 +13,12 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
     and ProcessCommandLine matches regex @"(?i)(?:https?://)?[^/\s]+\.trycloudflare\.com[^\s]*"
     and ProcessCommandLine matches regex @"(?i)\.txt\b"
     and ProcessCommandLine matches regex @"(?i)(Invoke-WebRequest|iwr\b|DownloadString|WebClient)",
+    IisSecondStageWinExe = InitiatingProcessFileName =~ "w3wp.exe"
+        and FileName in~ ("powershell.exe", "pwsh.exe")
+        and ProcessCommandLine contains "160.119.71.127/bins/win.exe"
+        and ProcessCommandLine contains "win.exe"
+        and (ProcessCommandLine matches regex @"(?i)(%TEMP%|\\Temp\\)"
+            or ProcessCommandLine contains "$env:TEMP"),
     KeyDiscovery = (ProcessCommandLine contains "machineKey" and ProcessCommandLine contains "findstr")
         or (ProcessCommandLine contains "AutoGenKeys" and ProcessCommandLine contains "query"),
     CloudCredentialDiscovery = ProcessCommandLine contains "findstr"
@@ -37,10 +43,11 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
     "netstat.exe", "route.exe", "tasklist.exe", "certutil.exe", "curl.exe",
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
     or (WorkerChild and FileName =~ "MSBuild.exe")
-    or IisNotepad or IisCloudflareTxt
+    or IisNotepad or IisCloudflareTxt or IisSecondStageWinExe
     or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker
     or RansomwareDeviceHealth or TempSvchost
 | extend HuntReason = case(WorkerChild and RansomwareDeviceHealth, "IIS worker launched MSBuild with DeviceHealth project.xml; authorized builds can match",
+    IisSecondStageWinExe, "Field Effect second-stage download attempt; correlate FileCreated win.exe under TEMP; honeypot does not confirm download or execution",
     KeyDiscovery, "Key discovery; correlate with IIS ancestry",
     CloudCredentialDiscovery, "AWS credential search in IIS/webroot paths; authorized secret scanning can match",
     WebrootSecretDiscovery, "Potential database/application secret search in IIS/webroot context; authorized audits can match",

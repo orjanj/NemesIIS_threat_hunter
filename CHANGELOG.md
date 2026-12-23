@@ -1,10 +1,18 @@
 # Changelog
 
-## 1.17.1 - 2026-12-23
+## 1.18.1 - 2026-12-24
 
 - Rechecked HarfangLab, Unit 42 and AhnLab: the relay domain, Sorry IP and three exploit-client User-Agents were already registered; no duplicate indicators were added. HarfangLab independently confirms the specific worker's script delivery and exfiltration roles.
 - Added a Sysmon 22 exact DNS and outbound Sysmon 3 TCP/80 hunting query, a schema-mapped proxy/TLS template and POST plus `X-Nemesis-Token` correlation for retained custom HTTP headers. Added positive and negative local parser tests.
-- Highlighted the existing IIS-to-MSBuild plus DeviceHealth project correlation. Detections are locally derived and not production tested; authorized analysis, scanning or application builds can match. The register remains at 902 unique values.
+- Highlighted the existing IIS-to-MSBuild plus DeviceHealth project correlation. Detections are locally derived and not production tested; authorized analysis, scanning or application builds can match. The register remains at 905 unique values.
+
+## 1.18 - 2026-12-23
+
+- Corroborated the already-registered `160.119.71.127` and `/bins/win.exe` URL with Field Effect's second-stage delivery attempt. Added the response marker `X-Nemesis: ok`, contextual `win.exe` filename, and HarfangLab's numeric `nemesis_part_<NN>.txt` temporary-staging pattern. Honeypot telemetry confirms an attempt only, not successful download or execution.
+- Added HarfangLab's numeric `nemesis_part_<NN>.txt` temporary-staging pattern and its path-scoped file hunt; added the correlated IIS/PowerShell file-creation behavior to local and Defender XDR hunting.
+- Extended Sentinel and Elastic Unicode request detection to U+FF02 (`%EF%BC%82`) and added Sentinel response-header hunting for `X-Nemesis: ok` when custom response-header logging is configured.
+- Rechecked Field Effect, Unit 42, Huntress, HarfangLab, SentinelOne, NCSC-NL, Zeek and Wazuh. Unit 42's Sorry/FinalNimAgent/Mallox details and Huntress task artifacts were already represented; Wazuh's vulnerability inventory blind spot is documented. NCSC PDF text extraction failed, so its supplied guidance remains explicitly qualified.
+- The register now contains 905 unique values. Detection rules remain hunting leads and are not production-tested.
 
 ## 1.17 - 2026-12-23
 
