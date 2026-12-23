@@ -282,6 +282,11 @@ function Test-NemesProcess {
             $CommandLine -match '(?i)(Invoke-WebRequest|iwr\b|DownloadString|WebClient)') {
             'IIS-POWERSHELL-CLOUDFLARE-TXT'
         }
+        elseif ($name -in @('powershell.exe', 'pwsh.exe') -and
+            $CommandLine -match '(?i)160\.119\.71\.127/bins/win\.exe' -and
+            $CommandLine -match '(?i)(?:(?:%TEMP%|\\Temp\\).{0,120}|\$env:TEMP.{0,120})win\.exe') {
+            'IIS-SECOND-STAGE-WIN-EXE'
+        }
         elseif ($name -ieq 'notepad.exe' -and
             ($CommandLine.Trim() -eq '' -or $CommandLine -match '^(?i)\s*"?(?:[A-Za-z]:\\[^"]*[\\/])?notepad\.exe"?\s*$')) {
             'IIS-NOTEPAD-CHILD'
@@ -386,6 +391,11 @@ function Test-NemesTemporaryArtifact {
     return ($Path -match '(?i)[\\/](?:Windows[\\/])?Temp[\\/](?:nms|nn\.txt)$' -or
         $Path -match '(?i)^[A-Za-z]:[\\/]Windows[\\/]Temp[\\/][oe]$') -and
         ($name -in @('nms', 'nn.txt', 'o', 'e'))
+}
+
+function Test-NemesExfilStagingFile {
+    param([AllowEmptyString()][string]$Path)
+    return $Path -match '(?i)[\\/]Temp[\\/]nemesis_part_[0-9]+\.txt$'
 }
 
 function Test-NemesReportedWebRootWrite {
@@ -719,6 +729,11 @@ function Get-NemesFileRule {
             $ioc.value -in @('kh_of*', 'kh_ef*')) {
             $matched = $matched -and $File.FullName -match '(?i)[\\/]Temp[\\/]'
         }
+        if ($ioc.type -eq 'filename_pattern' -and $ioc.source_id -eq 'harfanglab' -and
+            $ioc.value -eq 'nemesis_part_*.txt') {
+            $matched = $matched -and $File.Name -match '(?i)^nemesis_part_[0-9]+\.txt$' -and
+                $File.FullName -match '(?i)[\\/]Temp[\\/]'
+        }
         if ($ioc.type -eq 'directory_pattern') {
             $directory = Split-Path -Parent $File.FullName
             $matched = $directory -like $ioc.value -or $directory -like "$($ioc.value)\*"
@@ -889,7 +904,7 @@ function ConvertTo-NemesCsvSafeRecord {
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesIpv4InCidr,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
-    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesDeviceHealthTask, Test-NemesTemporaryArtifact, Test-NemesReportedWebRootWrite, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesDeviceHealthTask, Test-NemesTemporaryArtifact, Test-NemesExfilStagingFile, Test-NemesReportedWebRootWrite, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

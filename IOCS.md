@@ -26,6 +26,16 @@ Categories:
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
+## Indicator refresh 2026-12-23 (1.18)
+- Field Effect's current campaign write-up reports a second-stage attempt to stop an existing `win.exe`, download `http://160.119.71.127/bins/win.exe` to a user temporary directory, and start it. The IP and exact URL were already registered from AhnLab; Field Effect's report corroborates the delivery context. Its honeypot confirms an attempt only—not a successful download or execution. `win.exe` is a generic filename and remains correlation-only. Hunt for `w3wp.exe` → PowerShell plus `win.exe` creation under a temporary path and related outbound traffic; filename alone is not a compromise verdict.
+- Field Effect's `X-Nemesis: ok` is a response-header execution-check indicator. It requires extended HTTP response-header logging and is a correlation lead; a marker response does not establish a successful download or later stage. Default IIS W3C logging does not capture arbitrary response headers.
+- HarfangLab documents `%TEMP%\nemesis_part_<NN>.txt` as a fallback for staged exfiltration data. The local filename pattern is constrained to numeric suffixes under temporary directories; generic filename matches still require process, request and timeline context.
+- SentinelOne's `%EF%BC%82`/U+FF02 is included in Sentinel and Elastic request hunts alongside U+201C/U+201D/U+2028. The local request detector already recognizes U+FF02. Legitimate Unicode URLs and authorized scanning remain false-positive cases.
+- The Zeek `initconf/nemesiis` package adds a published network-detection implementation with broader separator and decoding coverage. It requires Zeek 8.1.1+, cleartext HTTP and correct local-network/proxy configuration; it is not locally tested. Wazuh confirms its vulnerability detection does not identify this .NET Framework CVE because the framework is treated as an OS component; do not infer patch status from missing CVE findings.
+- Unit 42's Sorry indicators and TDGate/FinalNimAgent/Mallox reporting, Huntress' UpdateIntegrity artifacts, and HarfangLab's `win_upd.aspx`/`zz_probe.txt` were already represented. NCSC PDF page 3 could not be text-extracted during this review; the supplied combined URI guidance is already implemented, but exact publication date remains unverified.
+
+The register now contains **905 unique values**.
+
 ## Indicator refresh 2026-12-23 (1.17)
 
 - Unit 42's exact `http://198.211.104.54/data.js` payload URL and `c172cb49d6d903249d222772f912abe5b8f0334d402eb0a7f8011ad4c949a7fe` ransom-note SHA-256 are added. The note hash identifies a document, not a ransomware executable. The existing IP is also reported as an exploit source and payload host; search outbound TCP 80 as well as inbound request telemetry. The loader header varies between runs and default IIS logging does not capture arbitrary headers.
