@@ -802,7 +802,7 @@ sha256,3268f269371a81dbdce8c4eedffd8817c1ec2eadec9ba4ab043cb779c2f8a5d2,payload,
 sha256,b20f39fc00d242e706b6c30367ad811c676e0575050a4ec2f30104b696944b49,payload,correlation,socradar-radar,SOCRadar IOC Radar score 85/100; First Seen 2026-10-01; source-published hunting lead
 sha256,f35d2a1468370ecc8700cca8f11d5dfd5390bed98c7cd4b0b8373f6aef3cfee2,payload,correlation,socradar-radar,SOCRadar IOC Radar score 53/100; First Seen 2026-12-12; source-published hunting lead
 sha256,304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1,payload,correlation,socradar-radar,SOCRadar IOC Radar score 53/100; First Seen 2026-12-12; source-published hunting lead
-ipv4,198.211.104.54,ransomware-c2,reported-malicious,huntress,Ransomware beacon destination observed after NemesIIS exploitation
+ipv4,198.211.104.54,ransomware-c2,reported-malicious,huntress,Ransomware beacon destination; Unit 42 also reports payload hosting and exploit-source activity over HTTP
 filename,FileEncryptor20.dll,ransomware-payload,reported-malicious,huntress,In-memory ransomware assembly reported by Huntress
 filename,payload.dat,ransomware-staging,correlation,huntress,Encrypted ransomware payload in DeviceHealth staging directory; generic name
 filename,project.xml,ransomware-loader,correlation,huntress,MSBuild CodeTaskFactory loader in DeviceHealth staging directory; generic name
@@ -875,3 +875,29 @@ ja4,t13d131000_f57a46bbacb6_e7c285222651,tls-client-correlation,correlation,f5-l
 ja4,t13d301200_1d37bd780c83_ecd0401ec68b,tls-client-correlation,correlation,f5-labs,F5 Labs observed TLS client fingerprint associated with NemesIIS exploitation telemetry
 ja4,t13d191000_9dc949149365_e7c285222651,tls-client-correlation,correlation,f5-labs,F5 Labs observed TLS client fingerprint associated with NemesIIS exploitation telemetry
 ipv4,168.144.137.247,follow-on-source,correlation,unit42,Observed attack source against an Exchange honeypot during Sorry-ransomware activity; honeypot observation does not establish production compromise
+url,http://198.211.104.54/data.js,ransomware-payload-url,reported-malicious,unit42,Sorry loader assembly referenced in exploit requests; payload host also received encryptor communications
+sha256,c172cb49d6d903249d222772f912abe5b8f0334d402eb0a7f8011ad4c949a7fe,ransom-note,reported-malicious,unit42,SHA-256 of Sorry ransom note README.md; not an executable payload
+sha256,3915ffe2f8f9bf922b3c2932bc36567d3502eb3d4ea39c6227ebb178715e5647,worm-loader,reported-malicious,microsoft-security-research,Autohunt loader identified as iis.exe or iisadmin.exe.exe
+sha256,9a58148e4e1c76300bfb963558d0c8a66bee0a7f8a724ec91b6b3b05c0081b83,worm-loader,reported-malicious,microsoft-security-research,Autohunt loader SHA-256
+sha256,02c28d2dc4913434607a15947b93dc7c6185f7009f190bac8fc648e2d681fd41,worm,reported-malicious,microsoft-security-research,Autohunt worm SHA-256
+sha256,31ded54b265bfca16fcf092de87066e39c57c492a80ad967b5d4cc21998c7ac3,worm,reported-malicious,microsoft-security-research,Autohunt worm SHA-256
+domain,i.zhzy999.net,payload-host,reported-malicious,microsoft-security-research,Embedded alternate Autohunt loader source at /sys/iis.exe
+sha1,dc7354f29d4c16dd1311f0fe6cca734d297c321b,worm,reported-malicious,eset,ESET-reported Autohunt sihosts.exe SHA-1
+sha1,9f958b7bc46e3f8cbf64a56523d261524f4f1d6e,worm-loader,reported-malicious,eset,ESET-reported Autohunt iis.exe SHA-1
+domain,ftp.jiancai008.com,worm-infrastructure,correlation,eset,ESET lists this hostname among Autohunt network indicators without a more specific role
+ipv4,45.227.254.63,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
+ipv4,45.76.188.82,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
+ipv4,135.148.169.50,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
+ipv4,88.198.65.106,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
+ipv4,187.127.185.244,exploit-source,correlation,ahnlab,Reported source in a production server compromise; correlate source activity with IIS and endpoint telemetry
+url,http://160.30.50.123/run.ps1,payload-url,reported-malicious,ahnlab,Script download in honeypot RCE activity; separate from command-source IP
+url,http://160.119.71.127/bins/win.exe,payload-url,reported-malicious,ahnlab,WinHost payload download in honeypot activity
+url,http://77.239.124.139:6488/v1/bootstrap,c2-bootstrap,reported-malicious,ahnlab,Remote control agent bootstrap reported in honeypot and IIS worker telemetry
+filename,k72c0254d.aspx,webshell,correlation,ahnlab,Webshell name reported on a production server; validate file content and creation history
+url,wss://179.43.175.22.nip.io/agent,c2,reported-malicious,blackpoint,Embedded FleetAgent V8 WebSocket endpoint; wildcard DNS infrastructure may be shared
+sha256,ce86b976ff582588a6f1e87b7f12c250b8952bb1954309a252cb1c1f0dc41d3b,miner,reported-malicious,sophos-csv,Sophos reports a miner in ransomware incident 1
+sha256,651c19579d6448c72974c71e595fd5053e633a4fbd2cf03d8f6eb1814c51cc08,ransomware-payload,reported-malicious,sophos-csv,Sophos reports encrypted Sorry payload.dat on both servers in incident 2
+sha1,93b2fbc10a13f1ae7f7d2a7fca187e70ccf5724d,ransomware-payload,reported-malicious,sophos-csv,Sophos reports decrypted Sorry FileEncryptor20.dll SHA-1
+sha256,5305d8d3ee9aa4b136662a890c3d9b723d5fd35355badb4a32adb7411425cea1,ransomware-loader,reported-malicious,sophos-csv,Sophos reports Sorry MSBuild project.xml loader variant
+ipv4,64.178.113.197,payload-host,correlation,sophos-csv,Sophos identifies a miner payload host; verify network direction and campaign context
+url,http://64.178.113.197:666/xmrigCCall/jer1.exe,miner-payload-url,correlation,sophos-csv,Sophos telemetry lists this miner payload URL; correlate with process activity

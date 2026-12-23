@@ -26,6 +26,18 @@ Categories:
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
 
+## Indicator refresh 2026-12-23 (1.17)
+
+- Unit 42's exact `http://198.211.104.54/data.js` payload URL and `c172cb49d6d903249d222772f912abe5b8f0334d402eb0a7f8011ad4c949a7fe` ransom-note SHA-256 are added. The note hash identifies a document, not a ransomware executable. The existing IP is also reported as an exploit source and payload host; search outbound TCP 80 as well as inbound request telemetry. The loader header varies between runs and default IIS logging does not capture arbitrary headers.
+- Microsoft reports four SHA-256 values for the Autohunt loader/worm and `i.zhzy999.net` as an alternate loader host. ESET reports two SHA-1 values for `sihosts.exe` and `iis.exe`, plus `ftp.jiancai008.com` without a specific infrastructure role. SHA-1 is useful for hunting, not a collision-resistant proof of file identity.
+- AhnLab reports five additional attack-source addresses and `k72c0254d.aspx` in a production incident, as well as three exact payload/bootstrap URLs in honeypot activity. Source addresses and the webshell filename are correlation leads, not automatic blocking or proof of compromise. AhnLab also reports the bootstrap in IIS-worker telemetry.
+- Blackpoint reports `wss://179.43.175.22.nip.io/agent` as an embedded FleetAgent endpoint. The already-listed underlying IP, hostname and TDGate worker domain remain deduplicated; shared wildcard DNS requires context.
+- Sophos's updated feed identifies hashes for Sorry's encrypted `payload.dat`, decrypted `FileEncryptor20.dll`, an MSBuild loader variant and a miner. A miner payload IP and URL are correlation leads; victim-specific `/p/installed/` paths and entries lacking sufficient context are not imported.
+- `w3wp.exe -> MSBuild.exe` is already implemented as a strong but untested hunting correlation; legitimate web application build processes can match. Unit 42 observed operators suppressing or blocking the exploit path without installing the fix: a negative vulnerability probe does not establish patch status or absence of compromise.
+- All unique source URLs were checked for reachability; selected source content was reviewed and compared with the register, but not every accessible page was exhaustively re-extracted. HTTP 200 alone does not establish usable source content. Some sources returned 403/429 or timed out; prior review dates for those sources were not refreshed.
+
+The register now contains **902 unique values**.
+
 ## Indicators and controls added 2026-12-21
 
 - F5 Labs adds four JA4 fingerprints: `t13d251100_b78ed14e2fd0_d7f602814a2d`, `t13d131000_f57a46bbacb6_e7c285222651`, `t13d301200_1d37bd780c83_ecd0401ec68b` and `t13d191000_9dc949149365_e7c285222651`. They are **correlation** values, not exclusive malware fingerprints. Match exact values only in telemetry that explicitly exposes JA4.
