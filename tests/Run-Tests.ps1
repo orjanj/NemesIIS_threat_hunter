@@ -545,7 +545,8 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
         $webshellPath = Join-Path $fieldEffectRoot $webshellName
         '' | Set-Content $webshellPath
         Assert-True (@(Get-NemesFileRule (Get-Item $webshellPath) $true $since $iocs).Rule -contains 'FILE-SENTINELONE-WEBSHELL-PATTERN') "Named webshell pattern under web root: $webshellName"
-        Assert-True (@(Get-NemesFileRule (Get-Item $webshellPath) $false $since $iocs).Rule -notcontains 'FILE-SENTINELONE-WEBSHELL-PATTERN') "Named webshell pattern outside web root is ignored: $webshellName"
+        Assert-True (@(Get-NemesFileRule (Get-Item $webshellPath) $false $since $iocs |
+            Where-Object Rule -eq 'FILE-SENTINELONE-WEBSHELL-PATTERN').Count -eq 0) "Named webshell pattern outside web root is ignored: $webshellName"
     }
     $startupCache = Join-Path $aspTemp 'preStartInitList.web'
     'Synthetic startup registration' | Set-Content $startupCache
