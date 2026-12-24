@@ -187,12 +187,16 @@ function Test-NemesRequest {
     $winsxs = $normalized -match '(?i)windows[/\\]winsxs[/\\].*default\.aspx'
     $aspnetWebAdmin = $normalized -match '(?i)aspnet_webadmin'
     $quote = $normalized -match '[\u201c\u201d\uff02]'
-    $separator = $normalized -match '\u2028'
+    $separator = $normalized -match '[\u2000-\u200a\u2028\u2029\u0085]'
     $vb = $normalized -match '(?i)(shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell|reflection\.assembly|assembly\.load(file)?\b)'
     # Cookieless token such as /(X(A))/ followed by a '..' segment directly before '?' (stale query pointer).
-    $cookieless = $normalized -match '(?i)/\([a-z]\([^)]*\)\)/'
+    $cookielessXa = $normalized -match '(?i)/\(X\(XA\)\)/'
+    $cookieless = $cookielessXa -or $normalized -match '(?i)/\([a-z]\([^)]*\)\)/'
     $staleQuery = $normalized -match '[/\\]\.\.\?'
-    if ($winsxs -and $aspnetWebAdmin -and ($quote -or $separator)) {
+    if ($cookielessXa -and $winsxs -and $aspnetWebAdmin -and $traversal) {
+        'IIS-REQUEST-NCSC-COOKILESS-TRAVERSAL'
+    }
+    elseif ($winsxs -and $aspnetWebAdmin -and ($quote -or $separator)) {
         'IIS-REQUEST-ASPWEBADMIN-UNICODE'
     }
     elseif (($traversal -or $winsxs) -and (($quote -and $separator) -or $vb)) {
@@ -493,6 +497,7 @@ function Read-NemesW3CLog {
                 $requestRules.Add($rule)
                 $sourceId = switch ($rule) {
                     'IIS-REQUEST-ASPWEBADMIN-UNICODE' { 'reversinglabs;ncsc-nl-nemesiis' }
+                    'IIS-REQUEST-NCSC-COOKILESS-TRAVERSAL' { 'ncsc-nl-nemesiis' }
                     'IIS-WEBSHELL-REQUEST' { 'socradar' }
                     'IIS-CLIENTWEBSERVIC-PROBE' { 'field-effect' }
                     'IIS-ASPZ-EXTENSION-PROBE' { 'field-effect' }
@@ -500,7 +505,7 @@ function Read-NemesW3CLog {
                 }
                 [pscustomobject]@{
                     Kind = 'Finding'; Rule = $rule; Line = $number; TimeUtc = $(if ($dated) { $time.ToString('o') } else { $null })
-                    Severity = $(if ($rule -eq 'IIS-REQUEST-ASPWEBADMIN-UNICODE') { 'High' } else { 'Warning' })
+                    Severity = $(if ($rule -in @('IIS-REQUEST-ASPWEBADMIN-UNICODE', 'IIS-REQUEST-NCSC-COOKILESS-TRAVERSAL')) { 'High' } else { 'Warning' })
                     Evidence = $line; Indicator = ''; SourceId = $sourceId
                 }
             }
@@ -741,6 +746,11 @@ function Get-NemesFileRule {
             $ioc.value -in @('kh_of*', 'kh_ef*')) {
             $matched = $matched -and $File.FullName -match '(?i)[\\/]Temp[\\/]'
         }
+        if ($ioc.type -eq 'filename_pattern' -and $ioc.source_id -eq 'sophos-defense-resources' -and
+            $ioc.value -eq 'o_*') {
+            $matched = $matched -and $File.Name -match '(?i)^o_[^\\/]{6}\.txt$' -and
+                $File.FullName -match '(?i)[\\/]Windows[\\/]Temp[\\/]'
+        }
         if ($ioc.type -eq 'filename_pattern' -and $ioc.source_id -eq 'harfanglab' -and
             $ioc.value -eq 'nemesis_part_*.txt') {
             $matched = $matched -and $File.Name -match '(?i)^nemesis_part_[0-9]+\.txt$' -and
@@ -757,7 +767,7 @@ function Get-NemesFileRule {
             }
         }
     }
-    if ($File.Name -match '^(?i:o_[a-z0-9]{6}\.txt|nmx_[a-f0-9]{8}\.txt|nem_[a-f0-9]{8}\.txt|nms\d+\.txt|n\d{7,8}\.txt|KB\d+\.tmp|s\.b64)$') {
+    if ($File.Name -match '^(?i:nmx_[a-f0-9]{8}\.txt|nem_[a-f0-9]{8}\.txt|nms\d+\.txt|n\d{7,8}\.txt|KB\d+\.tmp|s\.b64)$') {
         [pscustomobject]@{ Rule = 'FILE-OUTPUT-PIVOT'; Indicator = $File.Name; SourceId = 'huntress;esentire;field-effect;sophos;acronis' }
     }
     if ($WebRoot -and $File.Extension -match '^(?i:\.aspx|\.ashx|\.asmx|\.config)$' -and

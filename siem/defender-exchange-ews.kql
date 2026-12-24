@@ -1,0 +1,14 @@
+// Microsoft Defender XDR advanced hunting. Requires DeviceProcessEvents.
+// Huntress reports Exchange EWS MSExchangeServicesAppPool w3wp.exe launching vbc.exe
+// during attempts to retrieve ASP.NET machine keys. Legitimate ASP.NET compilation can match.
+let Since = datetime(2026-12-08T00:00:00Z);
+DeviceProcessEvents
+| where Timestamp between (Since .. now())
+| where FileName =~ "vbc.exe"
+    and InitiatingProcessFileName =~ "w3wp.exe"
+    and InitiatingProcessCommandLine contains "MSExchangeServicesAppPool"
+| project Timestamp, DeviceName, FileName, FolderPath, ProcessCommandLine,
+    InitiatingProcessFileName, InitiatingProcessCommandLine,
+    InitiatingProcessId, InitiatingProcessCreationTime, ProcessId, ReportId
+| extend HuntReason = "Exchange EWS app-pool worker launched vbc.exe; correlate with machineKey access and request telemetry; legitimate ASP.NET compilation can match"
+| order by Timestamp asc

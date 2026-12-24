@@ -89,6 +89,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Test-NemesRequest '/folder/test.aspz') -contains 'IIS-ASPZ-EXTENSION-PROBE') 'Field Effect aspz pre-exploitation probe'
     Assert-True (@(Test-NemesRequest '/Windows/WinSxS/app/aspnet_webadmin/x%E2%80%A8y/default.aspx') -contains 'IIS-REQUEST-ASPWEBADMIN-UNICODE') 'WinSxS aspnet_webadmin Unicode marker request'
     Assert-True (-not (@(Test-NemesRequest '/Windows/WinSxS/app/aspnet_webadmin/default.aspx') -contains 'IIS-REQUEST-ASPWEBADMIN-UNICODE')) 'aspnet_webadmin correlation requires a Unicode marker'
+    Assert-True (@(Test-NemesRequest '/(X(XA))/Windows/WinSxS/aspnet_webadmin/.../default.aspx') -contains 'IIS-REQUEST-NCSC-COOKILESS-TRAVERSAL') 'NCSC cookieless WinSxS/aspnet_webadmin traversal correlation'
+    Assert-True (-not (@(Test-NemesRequest '/(X(XA))/Windows/WinSxS/aspnet_webadmin/default.aspx') -contains 'IIS-REQUEST-NCSC-COOKILESS-TRAVERSAL')) 'NCSC correlation requires abnormal traversal'
+    $unicodeSpace = [string][char]0x200A
+    Assert-True (@(Test-NemesRequest ("/Windows/WinSxS/aspnet_webadmin/x${unicodeSpace}y/default.aspx")) -contains 'IIS-REQUEST-ASPWEBADMIN-UNICODE') 'NCSC Unicode U+200A separator'
     $ls = [string][char]0x2028; $rq = [string][char]0x201D
     $evilRecord = '<?xml version="1.0" encoding="utf-8"?><preserve resultType="3" virtualPath="/(X(A))/:' + $rq + ',1)' + $ls +
         '#If P=0' + $ls + 'Shared Sub New' + $ls + 'HttpContext.Current.Response.Write(Environment.MachineName)/.../Windows/WinSxS/c/default.aspx" hash="1" assembly="App_Web_default.aspx.1d048950.bdd2djhb" />'
@@ -153,6 +157,7 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'mutex Global\WinSingle created' $iocs | Where-Object type -eq 'mutex').Count -eq 1) 'Huntress ransomware mutex'
     Assert-True (@(Find-NemesTextIndicator 'ba135902eab767b17147f7b6352febb81ea40b624b1e7d89d82a86cb29a89f25' $iocs | Where-Object type -eq 'sha256').Count -eq 1) 'SOCRadar First Seen SHA-256'
     Assert-True (@(Find-NemesTextIndicator 'https://ssl.aaaaaaaa.cyou/path' $iocs | Where-Object type -eq 'domain').value -contains 'ssl.aaaaaaaa.cyou') 'SOCRadar PDF domain'
+    Assert-True (@(Find-NemesTextIndicator 'EDR detection: W3Wp Cmd Dump Web Config' $iocs | Where-Object source_id -eq 'withsecure-labs').Count -eq 1) 'WithSecure vendor detection vocabulary'
     $infrastructureMatches = @(Find-NemesTextIndicator 'recorde.nameresolve.online 196.251.102.210' $iocs)
     Assert-True ($infrastructureMatches.value -contains 'recorde.nameresolve.online') 'SOCRadar PDF domain indicator'
     Assert-True ($infrastructureMatches.value -contains '196.251.102.210') 'SOCRadar PDF IP indicator'
@@ -515,6 +520,14 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
             Where-Object Rule -eq 'FILE-HARFANGLAB-NMS-OUTPUT').Count -eq 1) 'HarfangLab nms<hex>.txt web-root output pattern'
     Assert-True (@(Get-NemesFileRule (Get-Item $nmsOutput) $false $since $iocs |
             Where-Object Rule -eq 'FILE-HARFANGLAB-NMS-OUTPUT').Count -eq 0) 'HarfangLab nms output pattern is web-root scoped'
+    $windowsTemp = Join-Path $temporary 'Windows\Temp'
+    $null = New-Item -ItemType Directory -Path $windowsTemp -Force
+    $sophosTempFile = Join-Path $windowsTemp 'o_ABC!$1.txt'
+    '' | Set-Content $sophosTempFile
+    Assert-True (@(Get-NemesFileRule (Get-Item $sophosTempFile) $false $since $iocs | Where-Object Indicator -eq 'o_*').Count -eq 1) 'Sophos six-character TEMP filename pattern'
+    $wrongLengthFile = Join-Path $windowsTemp 'o_ABC1234.txt'
+    '' | Set-Content $wrongLengthFile
+    Assert-True (@(Get-NemesFileRule (Get-Item $wrongLengthFile) $false $since $iocs | Where-Object Indicator -eq 'o_*').Count -eq 0) 'Sophos TEMP pattern requires exactly six characters'
     foreach ($shellName in @('fm_ab12ff.aspx', 'Core_v12345.aspx')) {
         $shellPath = Join-Path $fieldEffectRoot $shellName
         'Synthetic test content' | Set-Content $shellPath
