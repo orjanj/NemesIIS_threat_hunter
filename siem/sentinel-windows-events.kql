@@ -1,6 +1,7 @@
 // Sentinel WindowsEvent table with EventData as a dynamic property bag.
 // Requires ingestion of Security 4688/4663/4698/4699/4702/4720/4732, Sysmon 1/7/11, and/or Defender 1116/1117/5007.
 // This is NOT a query for the differently shaped SecurityEvent table.
+// The named ASPX file-creation predicate uses the default inetpub\wwwroot path; adapt it for custom web roots.
 let Since = datetime(2026-12-08T00:00:00Z);
 WindowsEvent
 | where TimeGenerated between (Since .. now())
@@ -34,7 +35,9 @@ WindowsEvent
     or (Parent endswith @"\w3wp.exe" and Image endswith @"\notepad.exe"
         and (trim(@" ", CommandLine) =~ "notepad.exe"
             or trim(@" ", CommandLine) endswith @"\notepad.exe"))
-    or CommandLine contains "NEMESIIS"
+    or (Parent endswith @"\w3wp.exe" and CommandLine contains "NEMESIIS")
+    or (EventID in (4688, 1) and Parent endswith @"\w3wp.exe"
+        and CommandLine matches regex @"(?i)(NEMESIIS-END|NemesIISEND-|NEMESIIS-EOF-|ENDNMSS|__EXIT__)")
     or (EventID in (4688, 1) and Parent endswith @"\w3wp.exe"
         and Image endswith @"\cmd.exe" and CommandLine contains "KH-END")
     or CommandLine contains "AutoGenKeys"
@@ -94,11 +97,9 @@ WindowsEvent
         and NewValue contains @"Exclusions\Paths"
         and NewValue matches regex @"(?i)C:\\ProgramData\\netsvc(?:\\|$|[^0-9A-Za-z_.-])")
     or (EventID == 11
-        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](aspnet_client|system_web|config|app_start)[\\].*[\\]_vti_[0-9a-f]{6}\.aspx$")
-    or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]inetpub[\\]wwwroot[\\]w[0-9a-f]{8}\.aspx$")
-    or (EventID == 11
-        and tostring(EventData.TargetFilename) matches regex @"(?i)[\\](fm_[0-9a-f]+|Core_v[0-9]+)\.aspx$")
+    or (EventID == 11 and Image endswith @"\w3wp.exe"
+        and tostring(EventData.TargetFilename) matches regex @"(?i)^.*[\\]inetpub[\\]wwwroot[\\](?:.*[\\])?(?:_vti_[0-9a-f]{6}|fm_[0-9a-f]+|Core_v[0-9]+)\.aspx$")
     or (EventID == 11
         and tostring(EventData.TargetFilename) matches regex @"(?i)[\\]Temp[\\]kh_(of|ef)[^\\]*$")
     or (EventID == 11
@@ -144,6 +145,12 @@ WindowsEvent
 | extend HuntContext = case(
     Provider == "Microsoft-Windows-TaskScheduler" and EventID == 106 and TaskName contains "UpdateIntegrity",
         "TaskScheduler registration event 106; correlate task action/datacheck.js and endpoint timeline",
+    EventID == 11 and Image endswith @"\w3wp.exe"
+        and tostring(EventData.TargetFilename) matches regex @"(?i)^.*[\\]inetpub[\\]wwwroot[\\](?:.*[\\])?(?:_vti_[0-9a-f]{6}|fm_[0-9a-f]+|Core_v[0-9]+)\.aspx$",
+        "w3wp.exe created a reported webshell-name pattern under the default IIS web root; correlate deployment and request timeline",
+    EventID in (4688, 1) and Parent endswith @"\w3wp.exe"
+        and CommandLine matches regex @"(?i)(NEMESIIS-END|NemesIISEND-|NEMESIIS-EOF-|ENDNMSS|__EXIT__)",
+        "Completion marker in direct IIS-worker child command line; authorized testing and legitimate scripts can match",
     EventID == 11 and Image endswith @"\w3wp.exe"
         and tostring(EventData.TargetFilename) matches regex @"(?i)^C:\\Windows\\Temp\\o_[^\\]{6}\.txt$",
         "Sophos TEMP o_<6 characters>.txt pattern created by w3wp; generic temp-file false positives possible",

@@ -228,6 +228,12 @@ function Test-NemesSentinelOneWebshellName {
         $Name -match '(?i)^Core_v[0-9]+\.aspx$'
 }
 
+function Test-NemesWebshellFilename {
+    param([AllowEmptyString()][string]$Name)
+    return (Test-NemesSentinelOneWebshellName $Name) -or
+        $Name -match '(?i)^_vti_[0-9a-f]{6}\.aspx$'
+}
+
 function Test-NemesTaskEvent {
     param([int]$EventId, [AllowEmptyString()][string]$TaskName, [AllowEmptyString()][string]$TaskContent)
     return $EventId -in @(4698, 4702) -and
@@ -302,7 +308,14 @@ function Test-NemesProcess {
     if ($parent -ieq 'w3wp.exe' -and $CommandLine -match '(?i)\becho\s+artex-[0-9]+\b') {
         'PROCESS-ARTEX-ECHO'
     }
-    if ($CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|NemesIISEND|ENDNMSS|ARTEX-P5-)') {
+    if ($parent -ieq 'w3wp.exe' -and
+        $CommandLine -match '(?i)(NEMESIIS-END|NemesIISEND-|NEMESIIS-EOF-|ENDNMSS|__EXIT__)') {
+        'IIS-COMPLETION-MARKER'
+    }
+    $iisCompletionMarker = $parent -ieq 'w3wp.exe' -and
+        $CommandLine -match '(?i)(NEMESIIS-END|NemesIISEND-|NEMESIIS-EOF-|ENDNMSS|__EXIT__)'
+    if (-not $iisCompletionMarker -and
+        $CommandLine -match '(?i)(NEMESIIS[-_]|NEMESIISvbs|__NEMESIIS_DONE__|__NEM_|__NO_WEBCONFIG__|NEM_C2|nemesis_part_|NemesIISEND|ENDNMSS|ARTEX-P5-)') {
         'PROCESS-CAMPAIGN-MARKER'
     }
     if ($CommandLine -match '(?i)(findstr.*machineKey|reg(\.exe)?["\s]+query.*AutoGenKeys|ValidationKeyInternal|DecryptionKeyInternal)') {
@@ -782,13 +795,6 @@ function Get-NemesFileRule {
     if ($WebRoot -and $File.Extension -ieq '.q7x') {
         [pscustomobject]@{ Rule = 'FILE-REPORTED-EXTENSION'; Indicator = '.q7x'; SourceId = 'socradar' }
     }
-    if ($WebRoot -and (Test-NemesVtiWebshellPath $File.FullName)) {
-        [pscustomobject]@{
-            Rule = 'FILE-VTI-WEBSHELL-PATTERN'
-            Indicator = '_vti_<6hex>.aspx in ASP.NET-sensitive directory'
-            SourceId = 'huntress'
-        }
-    }
     if ($WebRoot -and (Test-NemesFieldEffectWebshellPath $File.FullName)) {
         [pscustomobject]@{
             Rule = 'FILE-FIELDEFFECT-WEBSHELL-PATTERN'
@@ -803,11 +809,11 @@ function Get-NemesFileRule {
             SourceId = 'harfanglab'
         }
     }
-    if ($WebRoot -and (Test-NemesSentinelOneWebshellName $File.Name)) {
+    if ($WebRoot -and (Test-NemesWebshellFilename $File.Name)) {
         [pscustomobject]@{
             Rule = 'FILE-SENTINELONE-WEBSHELL-PATTERN'
             Indicator = $File.Name
-            SourceId = 'sentinelone'
+            SourceId = 'sentinelone;huntress'
         }
     }
     if ($File.Name -ieq 'preStartInitList.web' -and
@@ -925,7 +931,7 @@ function ConvertTo-NemesCsvSafeRecord {
 
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesIpv4InCidr,
-    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName,
+    Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName, Test-NemesWebshellFilename,
     Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesDeviceHealthTask, Test-NemesTemporaryArtifact, Test-NemesExfilStagingFile, Test-NemesReportedWebRootWrite, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,

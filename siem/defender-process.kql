@@ -32,9 +32,11 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
         and ProcessCommandLine matches regex @"(?i)(connectionstrings?|password|pwd|user\s*id|initial\s+catalog)",
     TempSvchost = FileName =~ "svchost.exe"
         and FolderPath =~ @"C:\Windows\Temp",
-    CampaignMarker = ProcessCommandLine has_any ("NEMESIIS", "ENDNMSS")
+    CampaignMarker = (WorkerChild and ProcessCommandLine has_any ("NEMESIIS", "ENDNMSS"))
         or ProcessCommandLine contains "ARTEX-P5-"
         or (WorkerChild and ProcessCommandLine matches regex @"(?i)\becho\s+artex-[0-9]+\b"),
+    IisCompletionMarker = InitiatingProcessFileName =~ "w3wp.exe"
+        and ProcessCommandLine matches regex @"(?i)(NEMESIIS-END|NemesIISEND-|NEMESIIS-EOF-|ENDNMSS|__EXIT__)",
     RansomwareDeviceHealth = FileName =~ "MSBuild.exe"
         and ProcessCommandLine matches regex @"(?i)[/\\]DeviceHealth_[^/\\]+[/\\]project\.xml\b"
 | where (WorkerChild and FileName in~ (
@@ -44,7 +46,7 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
     "findstr.exe", "reg.exe", "schtasks.exe", "wscript.exe", "cscript.exe"))
     or (WorkerChild and FileName =~ "MSBuild.exe")
     or IisNotepad or IisCloudflareTxt or IisSecondStageWinExe
-    or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker
+    or KeyDiscovery or CloudCredentialDiscovery or WebrootSecretDiscovery or CampaignMarker or IisCompletionMarker
     or RansomwareDeviceHealth or TempSvchost
 | extend HuntReason = case(WorkerChild and RansomwareDeviceHealth, "IIS worker launched MSBuild with DeviceHealth project.xml; authorized builds can match",
     IisSecondStageWinExe, "Field Effect second-stage download attempt; correlate FileCreated win.exe under TEMP; honeypot does not confirm download or execution",
@@ -53,6 +55,7 @@ IisCloudflareTxt = InitiatingProcessFileName =~ "w3wp.exe"
     WebrootSecretDiscovery, "Potential database/application secret search in IIS/webroot context; authorized audits can match",
     RansomwareDeviceHealth, "Huntress DeviceHealth ransomware MSBuild project",
     TempSvchost, "Reported C:\\Windows\\Temp\\svchost.exe payload path; correlate file creation and outbound network events",
+    IisCompletionMarker, "Reported completion marker in a direct w3wp.exe child command line; authorized testing and legitimate scripts can match",
     IisCloudflareTxt, "Huntress-observed IIS PowerShell TXT download from trycloudflare.com; execution success is not established",
     CampaignMarker, "Campaign marker; authorized testing can match",
     FileName in~ ("vbc.exe", "csc.exe"), "Compiler lead; normal ASP.NET compilation can match",

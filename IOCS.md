@@ -57,6 +57,13 @@ The register now contains **905 unique values**.
 
 The register now contains **911 unique values**.
 
+## Detection coverage 2026-12-24 14:46 CET (1.19.1)
+
+- The five supplied completion strings were already present individually or as reported marker values. Added a contextual `IIS-COMPLETION-MARKER` process hunt for `NEMESIIS-END`, `NemesIISEND-`, `NEMESIIS-EOF-`, `ENDNMSS` and `__EXIT__` only when the process parent is `w3wp.exe`. `__EXIT__` is generic and is not a standalone compromise indicator; authorized tests and legitimate scripts can produce markers.
+- The `_vti_<6hex>.aspx`, `fm_<hex>.aspx` and `Core_v<digits>.aspx` patterns were already represented. Local web-root inventory now consolidates them into one filename finding across selected roots; Sentinel Sysmon 11 and Defender XDR hunts additionally require `w3wp.exe` as creator and the default `inetpub\wwwroot` path. Adapt SIEM path filters to custom web roots. Legitimate application deployments can match.
+- SentinelOne recommends removing application-pool write access to web roots where the application and deployment model allow it. Validate app behavior first; use a controlled deployment identity where feasible. This is a risk-reduction measure, not a patch or proof that a host is clean.
+- No new indicator values were added; the register remains at **911 unique values**. Source details are against available reporting history, not necessarily newly published. Detection rules are not production tested.
+
 ## Indicator refresh 2026-12-23 (1.17)
 
 - Unit 42's exact `http://198.211.104.54/data.js` payload URL and `c172cb49d6d903249d222772f912abe5b8f0334d402eb0a7f8011ad4c949a7fe` ransom-note SHA-256 are added. The note hash identifies a document, not a ransomware executable. The existing IP is also reported as an exploit source and payload host; search outbound TCP 80 as well as inbound request telemetry. The loader header varies between runs and default IIS logging does not capture arbitrary headers.
