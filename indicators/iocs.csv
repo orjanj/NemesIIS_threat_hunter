@@ -127,6 +127,7 @@ filename,iisexpress_worker.exe,miner,correlation,unit42,Reported XMRig masquerad
 filename,preStartInitList.web,aspnet-persistence,correlation,unit42,ASP.NET startup registration list; correlate with unknown assemblies in compilation cache
 filename_pattern,kh_of*,temporary-output,correlation,field-effect,Observed Field Effect TEMP output prefix; generic temporary artifact; correlate IIS process ancestry
 filename_pattern,kh_ef*,temporary-output,correlation,field-effect,Observed Field Effect TEMP output prefix; generic temporary artifact; correlate IIS process ancestry
+filename_pattern,o_*,temporary-output,correlation,sophos-defense-resources,Match only o_<exactly 6 characters>.txt under Windows Temp; correlate w3wp.exe creator telemetry
 filename_pattern,nemesis_part_*.txt,exfil-staging,correlation,harfanglab,Observed as TEMP\nemesis_part_<NN>.txt fallback staging; require a numeric suffix and temporary-directory context
 filepath,C:\ProgramData\winsvc.exe,persistence,correlation,field-effect,Variant E
 filepath,C:\Users\Public\nvm.exe,dropper,correlation,bitdefender-csv,Disguised image download
@@ -151,6 +152,11 @@ marker,KH-END,execution-check,correlation,field-effect,Content marker reported i
 marker,NEMESIIS-EOF-,execution-check,correlation,sentinelone,Completion-marker prefix; correlate with surrounding command and process telemetry
 marker,X-Nemesis: ok,execution-check,correlation,field-effect-evolved,Response-header execution check; custom HTTP response-header logging required and honeypot activity does not prove execution
 marker,__EXIT__,generic-completion-marker,correlation,sentinelone,Low-specificity process completion marker; never treat as standalone proof of compromise
+marker,W3Wp Cmd Dump Web Config,vendor-detection,reported-malicious,withsecure-labs,Exact WithSecure EDR detection name; vendor telemetry only and not independently tested here
+marker,W3Wp Cmd Exploit Probe Or Readback,vendor-detection,reported-malicious,withsecure-labs,Exact WithSecure EDR detection name; vendor telemetry only and not independently tested here
+marker,Set Command Arithmetic Operation,vendor-detection,reported-malicious,withsecure-labs,Exact WithSecure EDR detection name; vendor telemetry only and not independently tested here
+marker,Exploit:W32/NemesIIS.A!DeepGuard,vendor-detection,reported-malicious,withsecure-labs,Exact WithSecure DeepGuard detection name; vendor telemetry only and not independently tested here
+marker,Exploit:W32/W3WPLaunch.A!DeepGuard,vendor-detection,reported-malicious,withsecure-labs,Exact WithSecure DeepGuard detection name; vendor telemetry only and not independently tested here
 ipv4,192.236.152.52,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
 ipv4,23.95.230.28,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09
 ipv4,188.253.112.109,exploit-source,correlation,previdian,Honeypot exploitation attempt 2026-12-09

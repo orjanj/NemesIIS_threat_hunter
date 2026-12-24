@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-23**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Reviewed **2026-12-24**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -42,6 +42,20 @@ The register stores one row per type/value, selecting a specific source rather t
 - Unit 42's Sorry indicators and TDGate/FinalNimAgent/Mallox reporting, Huntress' UpdateIntegrity artifacts, and HarfangLab's `win_upd.aspx`/`zz_probe.txt` were already represented. NCSC PDF page 3 could not be text-extracted during this review; the supplied combined URI guidance is already implemented, but exact publication date remains unverified.
 
 The register now contains **905 unique values**.
+
+## Findings and detection coverage 2026-12-24 (1.19)
+
+- The newly supplied SHA-256 `f004643fe2538eae4051661e0a567498d46c81c934bf0e0a8ea2ed454e39cc41`, distribution/C2 addresses `149.104.111.71`, `38.33.137.165:21053`, `168.144.137.247`, `198.211.104.54`, domain names `888317.xyz` and `179.43.175.22.nip.io`, `C:\Windows\Temp\svchost.exe`, `datacheck.js`, `mrmcoreR.dll`, `UpdateIntegrity`, `KH-END`, `kh_of*` and `kh_ef*` artifacts were already represented. They remain deduplicated; honeypot/source observations and generic names still need host and timeline context.
+- Added five exact WithSecure detection names to the search vocabulary: EDR `W3Wp Cmd Dump Web Config`, `W3Wp Cmd Exploit Probe Or Readback`, `Set Command Arithmetic Operation`; DeepGuard `Exploit:W32/NemesIIS.A!DeepGuard` and `Exploit:W32/W3WPLaunch.A!DeepGuard`. These are vendor detection labels, not locally tested signatures, and require matching WithSecure telemetry.
+- Added the Sophos `o_<6 characters>.txt` Windows Temp file-name/path hunt and the Sysmon 11 creator correlation for `w3wp.exe`. The local live file scan cannot recover a historical creator process; use Sysmon/EDR process telemetry for that join. Generic TEMP files can match.
+- Expanded Unicode path hunting to U+2000–U+200A, U+2028/U+2029 and U+0085, retaining Unicode quote plus traversal conjunctions in local, Sentinel and Elastic searches. Added NCSC's combined `/(X(XA))/` + WinSxS + `aspnet_webadmin` + traversal shape. These rules are not production tested; authorized scanning and legitimate Unicode paths can match. The published Zeek package itself is not installed or tested here.
+- Added Huntress' Exchange EWS `MSExchangeServicesAppPool` `w3wp.exe` → `vbc.exe` Defender XDR query. Normal ASP.NET compilation is a known false positive. Sentinel also accepts TaskScheduler Operational event 106 for `UpdateIntegrity` as a task-name-only lead; correlate the action with `datacheck.js`. Existing Security 4698/4702 rules require the task/content pair.
+- Extended Sysmon hunts for outbound `38.33.137.165:21053` and IIS-created `C:\Windows\Temp\o_<6 characters>.txt`; correlate the network event with `/Swagger/` proxy/HTTP paths. Added IIS-to-`cmd.exe` plus `KH-END` marker hunting, but stdout/stderr redirection and the `NMS-` host/user/architecture identifier require local event-field mapping and are not represented as a standalone rule.
+- Datadog's EtherHiding C2 via Polygon is dynamic; a static domain indicator is not sufficient. Run-key and scheduled-task persistence require registry/task telemetry. Keep the existing `C:\Windows\Temp\svchost.exe` finding contextual and not equivalent to the legitimate System32 binary.
+- Verify the applicable installed .NET KB and completed server restart directly. Attackers can disable the vulnerable path without patching, so a negative vulnerability test is not patch evidence. After investigation and patching, rotate ASP.NET machine keys and exposed secrets as incident response requires.
+- Exact supplied IoCs and behavior reports not identified as genuinely new were not duplicated. These are additions against available report history, not claims that each source was newly published. Detection rules are not production tested.
+
+The register now contains **911 unique values**.
 
 ## Indicator refresh 2026-12-23 (1.17)
 

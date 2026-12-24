@@ -8,9 +8,14 @@ W3CIISLog
 | extend Request = tolower(url_decode(url_decode(RawRequest)))
 | extend Traversal = Request matches regex @"[/\\]\.{3,}[/\\]",
     WinSxS = Request contains "windows/winsxs/" and Request contains "default.aspx",
-    Delimiters = Request matches regex @"[\x{201c}\x{201d}\x{ff02}]" and Request contains "\u2028",
+    Delimiters = Request matches regex @"[\x{201c}\x{201d}\x{ff02}]"
+        and Request matches regex @"[\x{2000}-\x{200a}\x{2028}\x{2029}\x{0085}]",
     VBCode = Request matches regex @"shared[\s_+]+sub[\s_+]+new|#\s*(if|const)|httpcontext\.current|wscript\.shell",
     Cookieless = Request matches regex @"/\([a-z]\([^)]*\)\)/",
+    NcscCookielessTraversal = Request contains "windows/winsxs/"
+        and Request contains "aspnet_webadmin"
+        and Request matches regex @"/\(x\(xa\)\)/"
+        and Traversal,
     StaleQuery = Request matches regex @"[/\\]\.\.\?",
     ExploitClient = csUserAgent =~ "nemesiis-go"
         or csUserAgent =~ "nemesiis/2.0"
@@ -62,7 +67,7 @@ W3CIISLog
         iff(isempty(X_XPRKPD) or X_XPRKPD == "-", "", strcat("X-XPRKPD=", X_XPRKPD, " ")),
         iff(isempty(X_JBWHIR) or X_JBWHIR == "-", "", strcat("X-JBWHIR=", X_JBWHIR)))
 | where ((Traversal or WinSxS) and (Delimiters or VBCode)) or WinSxS
-    or (Cookieless and (StaleQuery or Delimiters or VBCode)) or ExploitClient or WebshellCommand
+    or (Cookieless and (StaleQuery or Delimiters or VBCode)) or NcscCookielessTraversal or ExploitClient or WebshellCommand
     or RansomwareBeacon or VtiWebshell or ClientWebServicProbe or AspzProbe or OwaScannerCidr
     or AutohuntClient or MozillaUnicodePath or AspWebAdminUnicode
     or isnotempty(XCmd) or isnotempty(XAtouxl) or isnotempty(XTraceId)
@@ -76,6 +81,7 @@ W3CIISLog
     or HasReportedCustomHeader
 | extend HuntReason = case(
     csMethod =~ "POST" and isnotempty(XNemesisToken) and XNemesisToken != "-", "POST with X-Nemesis-Token; requires custom HTTP header logging; authorized analysis can match",
+    NcscCookielessTraversal, "NCSC WinSxS/aspnet_webadmin plus /(X(XA))/ and abnormal traversal correlation; authorized scans can match",
     AspWebAdminUnicode, "NemesIIS WinSxS plus aspnet_webadmin and Unicode marker request; isolated Unicode traffic can be legitimate",
     (Traversal or WinSxS) and (Delimiters or VBCode), "Attempted source injection; execution unconfirmed",
     AutohuntClient, "Microsoft-reported Autohunt client with x.trustx.cc or /iispost.php correlation",

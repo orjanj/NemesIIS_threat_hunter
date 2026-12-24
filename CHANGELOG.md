@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.19 - 2026-12-24
+
+- Added five exact WithSecure EDR/DeepGuard detection names and the constrained Sophos `o_*` TEMP filename pattern to the indicator register; these require vendor/process telemetry and were not independently tested.
+- Expanded local, Sentinel and Elastic Unicode path matching to U+2000-U+200A, U+2029 and U+0085, and added the NCSC cookieless-token/WinSxS/aspnet_webadmin/traversal conjunction.
+- Added the Sophos six-character `o_<6>.txt` TEMP file hunt, Sysmon `w3wp.exe` creator correlation, Sysmon 3 `38.33.137.165:21053`, IIS `KH-END` process correlation and TaskScheduler 106 `UpdateIntegrity` lead.
+- Added a Defender XDR Exchange EWS app-pool `w3wp.exe` -> `vbc.exe` query. Existing IPs, domains, hashes and artifacts in the supplied report were deduplicated.
+- Documented dynamic Polygon EtherHiding, machine-key rotation and the limitation that a negative vulnerability test does not prove patch status. Rules remain untested against production telemetry.
+- The register now contains 911 unique values.
+
 ## 1.18.1 - 2026-12-24
 
 - Rechecked HarfangLab, Unit 42 and AhnLab: the relay domain, Sorry IP and three exploit-client User-Agents were already registered; no duplicate indicators were added. HarfangLab independently confirms the specific worker's script delivery and exfiltration roles.

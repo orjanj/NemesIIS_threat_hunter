@@ -20,12 +20,14 @@ FROM logs-iis.access-*
         AND (TO_LOWER(url.domain) == "x.trustx.cc" OR TO_LOWER(url.path) == "/iispost.php"))
     OR (
       user_agent.original == "Mozilla/5.0"
-      AND request RLIKE ".*[\u201c\u201d\uff02\u2028].*"
+      AND request RLIKE ".*[\u201c\u201d\uff02].*"
+      AND request RLIKE ".*[\u2000-\u200a\u2028\u2029\u0085].*"
     )
     OR (
       request LIKE "*windows/winsxs/*default.aspx*"
       AND request LIKE "*aspnet_webadmin*"
-      AND request RLIKE ".*[\u201c\u201d\uff02\u2028].*"
+      AND request RLIKE ".*[\u201c\u201d\uff02].*"
+      AND request RLIKE ".*[\u2000-\u200a\u2028\u2029\u0085].*"
     )
     OR (
       http.request.method == "GET"
