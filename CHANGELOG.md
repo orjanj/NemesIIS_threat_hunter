@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.1 - 2026-12-24
+
+- Added direct IIS-worker process hunting for `NEMESIIS-END`, `NemesIISEND-`, `NEMESIIS-EOF-`, `ENDNMSS` and `__EXIT__`; generic markers are not treated as standalone compromise evidence.
+- Consolidated `_vti_<6hex>.aspx`, `fm_<hex>.aspx` and `Core_v<digits>.aspx` file-name hunting under selected web roots and added Sysmon/Defender creator correlations for the default `inetpub\wwwroot` path.
+- Documented SentinelOne's conditional app-pool write-access reduction recommendation. No new indicator values; register remains at 911 unique values.
+- Added regression cases for all marker strings and filename/path constraints. SIEM detections remain untested against production telemetry.
+
 ## 1.19 - 2026-12-24
 
 - Added five exact WithSecure EDR/DeepGuard detection names and the constrained Sophos `o_*` TEMP filename pattern to the indicator register; these require vendor/process telemetry and were not independently tested.

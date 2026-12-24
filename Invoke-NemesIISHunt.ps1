@@ -323,6 +323,7 @@ function Read-EventSource {
                             elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                             elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
                             elseif ($rule -eq 'IIS-SECOND-STAGE-WIN-EXE') { 'field-effect-evolved' }
+                            elseif ($rule -eq 'IIS-COMPLETION-MARKER') { 'sentinelone;field-effect;talos' }
                             else { 'unit42;huntress;rapid7;field-effect' }
                         Add-Finding $rule $location "Image=$image Parent=$parent CommandLine=$command" -Severity $severity -TimeUtc $time -SourceId $sourceId
                     }
@@ -522,6 +523,7 @@ Invoke-Section 'Current processes and TCP connections' {
             $sourceId = if ($rule -eq 'PHOENIX-XMRIG-PROCESS') { 'unit42' }
                 elseif ($rule -eq 'IIS-NOTEPAD-CHILD') { 'sophos-ransomware' }
                 elseif ($rule -eq 'IIS-POWERSHELL-CLOUDFLARE-TXT') { 'huntress' }
+                elseif ($rule -eq 'IIS-COMPLETION-MARKER') { 'sentinelone;field-effect;talos' }
                 else { 'unit42;huntress;field-effect' }
             Add-Finding $rule "PID $($process.ProcessId)" "Image=$($process.ExecutablePath) Parent=$parentName CommandLine=$($process.CommandLine)" -Severity $severity -SourceId $sourceId
         }

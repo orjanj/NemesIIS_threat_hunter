@@ -109,7 +109,11 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True ($null -eq (Test-NemesCompiledRecord $noSeparator)) 'Quote and ,1) without a line separator is not a breakout'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (echo __NEM_1&whoami)') -contains 'PROCESS-CAMPAIGN-MARKER') 'MyCERT __NEM_ marker'
     Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c echo __NO_WEBCONFIG__') -contains 'PROCESS-CAMPAIGN-MARKER') 'Elastic __NO_WEBCONFIG__ marker'
-    Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (whoami) > %TEMP%\o & echo NemesIISEND-9c1f>>%TEMP%\o') -contains 'PROCESS-CAMPAIGN-MARKER') 'Talos NemesIISEND marker'
+    Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' 'cmd /c (whoami) > %TEMP%\o & echo NemesIISEND-9c1f>>%TEMP%\o') -contains 'IIS-COMPLETION-MARKER') 'Talos NemesIISEND marker in IIS process chain'
+    foreach ($completionMarker in @('NEMESIIS-END', 'NemesIISEND-9c1f', 'NEMESIIS-EOF-123', 'ENDNMSS', '__EXIT__')) {
+        Assert-True (@(Test-NemesProcess 'cmd.exe' 'w3wp.exe' "cmd.exe /c echo $completionMarker") -contains 'IIS-COMPLETION-MARKER') "IIS process completion marker $completionMarker"
+    }
+    Assert-True (-not (@(Test-NemesProcess 'cmd.exe' 'explorer.exe' 'cmd.exe /c echo __EXIT__') -contains 'IIS-COMPLETION-MARKER')) 'Completion marker requires direct IIS worker parent'
     Assert-True (@(Test-NemesProcess 'powershell.exe' 'cmd.exe' "`$t.GetProperty('ValidationKeyInternal',`$f)") -contains 'PROCESS-KEY-DISCOVERY') 'machineKey extraction through reflection'
     Assert-True (@(Test-NemesProcess 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe' 'cmd.exe' 'MSBuild.exe /m:1 "C:\ProgramData\DeviceHealth_ab12\project.xml"') -contains 'RANSOMWARE-MSBUILD-DEVICEHEALTH') 'Huntress DeviceHealth MSBuild loader'
     Assert-True (@(Test-NemesRequest '/x%E2%80%9D,1)%E2%80%A8Reflection.Assembly.Load(b)/.../Windows/WinSxS/c/default.aspx') -contains 'IIS-REQUEST-INJECTION') 'Unit 42 reflective loader payload'
@@ -225,6 +229,10 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (-not (Test-NemesSentinelOneWebshellName 'fm_nothex.aspx')) 'SentinelOne fm_ pattern requires hex'
     Assert-True (-not (Test-NemesSentinelOneWebshellName 'Core_v1x.aspx')) 'SentinelOne Core_v pattern requires digits'
     Assert-True (Test-NemesVtiWebshellPath 'C:\inetpub\wwwroot\aspnet_client\system_web\_vti_a1b2c3.aspx') 'Huntress VTI webshell path'
+    Assert-True (Test-NemesWebshellFilename '_vti_a1b2c3.aspx') 'Huntress VTI filename pattern'
+    Assert-True (Test-NemesWebshellFilename 'fm_ab12ff.aspx') 'SentinelOne fm filename pattern'
+    Assert-True (Test-NemesWebshellFilename 'Core_v12345.aspx') 'SentinelOne Core_v filename pattern'
+    Assert-True (-not (Test-NemesWebshellFilename '_vti_bad.aspx')) 'VTI filename requires six hex characters'
     Assert-True (Test-NemesVtiWebshellPath '/Config/subdir/_VTI_ABCDEF.aspx?x=1') 'Huntress VTI request path is case-insensitive'
     Assert-True (-not (Test-NemesVtiWebshellPath '/Config/subdir/_vti_a1b2c.aspx')) 'VTI filename requires six hex characters'
     Assert-True (-not (Test-NemesVtiWebshellPath '/images/_vti_a1b2c3.aspx')) 'VTI filename requires a reported ASP.NET-sensitive directory'
@@ -532,6 +540,12 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
         $shellPath = Join-Path $fieldEffectRoot $shellName
         'Synthetic test content' | Set-Content $shellPath
         Assert-True (@(Get-NemesFileRule (Get-Item $shellPath) $true $since $iocs).Rule -contains 'FILE-SENTINELONE-WEBSHELL-PATTERN') "SentinelOne filename pattern $shellName"
+    }
+    foreach ($webshellName in @('_vti_a1b2c3.aspx', 'fm_ab12ff.aspx', 'Core_v12345.aspx')) {
+        $webshellPath = Join-Path $fieldEffectRoot $webshellName
+        '' | Set-Content $webshellPath
+        Assert-True (@(Get-NemesFileRule (Get-Item $webshellPath) $true $since $iocs).Rule -contains 'FILE-SENTINELONE-WEBSHELL-PATTERN') "Named webshell pattern under web root: $webshellName"
+        Assert-True (@(Get-NemesFileRule (Get-Item $webshellPath) $false $since $iocs).Rule -notcontains 'FILE-SENTINELONE-WEBSHELL-PATTERN') "Named webshell pattern outside web root is ignored: $webshellName"
     }
     $startupCache = Join-Path $aspTemp 'preStartInitList.web'
     'Synthetic startup registration' | Set-Content $startupCache

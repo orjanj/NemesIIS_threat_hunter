@@ -1,0 +1,15 @@
+// Microsoft Defender XDR advanced hunting. Requires DeviceFileEvents.
+// Matches reported ASPX filename forms created by w3wp.exe below the default IIS web root.
+// Adapt the web-root path predicate for custom site roots; deployment activity can match.
+let Since = datetime(2026-12-08T00:00:00Z);
+DeviceFileEvents
+| where Timestamp between (Since .. now())
+| where ActionType == "FileCreated"
+| where FolderPath matches regex @"(?i)\\inetpub\\wwwroot(?:\\|$)"
+    and FileName matches regex @"(?i)^(_vti_[0-9a-f]{6}|fm_[0-9a-f]+|Core_v[0-9]+)\.aspx$"
+    and InitiatingProcessFileName =~ "w3wp.exe"
+| project Timestamp, DeviceName, FolderPath, FileName, ActionType,
+    InitiatingProcessFileName, InitiatingProcessCommandLine,
+    InitiatingProcessId, InitiatingProcessCreationTime, ReportId
+| extend HuntReason = "w3wp.exe created a reported webshell-name pattern under the default IIS web root; correlate with deployment/change records and request timeline"
+| order by Timestamp asc
