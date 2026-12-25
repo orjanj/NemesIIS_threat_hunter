@@ -59,6 +59,11 @@ WindowsEvent
     or (EventID in (4698, 4702)
         and TaskName contains "UpdateIntegrity"
         and TaskContent contains "datacheck.js")
+    or (Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4698, 4702)
+        and ((TaskName matches regex @"(?i)(^|[\\/])WinDefendUpdate$"
+                and TaskContent matches regex @"(?i)C:\\Windows\\Temp\\heal\.bat([^a-z0-9_.-]|$)")
+            or (TaskName matches regex @"(?i)(^|[\\/])MyTaska$"
+                and TaskContent matches regex @"(?i)C:\\Windows\\Temp\\conhoz\.exe([^a-z0-9_.-]|$)")))
     or (Provider == "Microsoft-Windows-TaskScheduler" and EventID == 106
         and TaskName contains "UpdateIntegrity")
     or (EventID in (4698, 4702)
@@ -143,6 +148,9 @@ WindowsEvent
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | extend HuntContext = case(
+    Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4698, 4702)
+        and TaskName matches regex @"(?i)(^|[\\/])(WinDefendUpdate|MyTaska)$",
+        "Reported worm task/action pair; verify path and owner, and correlate with process/network telemetry",
     Provider == "Microsoft-Windows-TaskScheduler" and EventID == 106 and TaskName contains "UpdateIntegrity",
         "TaskScheduler registration event 106; correlate task action/datacheck.js and endpoint timeline",
     EventID == 11 and Image endswith @"\w3wp.exe"

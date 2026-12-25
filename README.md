@@ -5,7 +5,7 @@
 
 Local, non-remediating **PowerShell** hunting for **CVE-2026-142748 (NemesIIS)** on Windows servers running classic ASP.NET on .NET Framework under IIS, plus source-attributed indicators and SIEM searches.
 
-Public reporting reviewed: **24 December 2026**. This is a point-in-time defensive tool, not a vulnerability scanner or a compromise verdict.
+Selected public reporting reviewed: **25 December 2026**; all registered source URLs were checked for reachability, not all re-read in full. This is a point-in-time defensive tool, not a vulnerability scanner or a compromise verdict.
 
 ## Versioning
 
@@ -198,6 +198,8 @@ Reports can contain URLs, usernames, command lines, script blocks and accidental
 6. Where the application and deployment model permit, remove application-pool write access to web roots and use a separate controlled deployment identity. Validate application behavior before changing ACLs; some applications legitimately write content and need a different design. This reduces webshell persistence risk but does not patch the vulnerability or remove an existing compromise.
 7. Where exploitation is suspected or confirmed, contain and investigate. After containment and patching, coordinate rotation of explicit and auto-generated ASP.NET machine keys, exposed credentials and application secrets; invalidate sessions and update web-farm members consistently. Patching alone does not revoke stolen keys.
 8. Escalate confirmed unauthorized execution/persistence to incident response and recover/rebuild from a known-good state as appropriate.
+
+Previdian's distinct mining-worm report identifies `WinDefendUpdate` with a `C:\Windows\Temp\heal.bat` action and a 12-minute schedule. Check historical Security 4698/4702 and current task actions alongside other indicators; the same worm was attempted through PHP vulnerabilities, so the task does not identify the initial vector. WithSecure reports a separate `MyTaska`/`C:\Windows\Temp\conhoz.exe` pair. Local unqualified mutex checks are limited to the collector session and do not establish which process owns a match.
 
 Process-only hunting cannot detect every confirmed consequence: machine-key theft can occur through a short HTTP-only sequence without a command shell. Correlate HTTP/WAF telemetry, application access and cloud identities, including unusual Cloudflare Workers-delivered PowerShell behavior. EtherHiding may resolve C2 dynamically through Polygon, so static domain lists alone are incomplete. Treat reports that Server 2012/2012 R2 have no available update as unverified pending MSRC confirmation; prioritize isolation or migration when no supported remediation path is available.
 
