@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Reviewed **2026-12-24**. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Selected source content reviewed **2026-12-25**; all registered source URLs received an HTTP HEAD reachability check. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -25,6 +25,17 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Source audit and IoC refresh 2026-12-25 (1.20)
+
+- **Source coverage:** all 96 registered URLs were checked with HTTP HEAD; the final run returned 74 HTTP 200, 15 HTTP 403, one HTTP 404, two HTTP 429 and four connection/time-out failures. HEAD is only a reachability check, not proof the article was read; status and access can vary between requests and retrieval methods. Five PDFs were identified by HEAD and require separate content extraction; do not treat their 200 status as a content review. Selected primary articles and CSV feeds were actually retrieved and compared, not every accessible page exhaustively re-reviewed.
+- **Previdian mining worm:** `WinDefendUpdate` runs `C:\Windows\Temp\heal.bat` on a 12-minute schedule; `worm.ps1`, `wm-srv.ps1`, `mirrors.txt`, `nem_parent.txt`, `xm.exe` and `xm.log` are reported in Windows Temp, with mutex names `NemSrvV1`/`NemWormV4`. Generic names are correlation-only. The source also saw PHP exploit attempts; these artifacts do not identify which vulnerability provided entry. The source does not establish that this is Microsoft's Autohunt worm.
+- **Elastic WinHost:** `WinHostUpdate`, `WinHostBoot`, `WindowsTask`, `whsvc.bat`, `whdl_curl.log` and the `WinHost` Run value are correlation leads. The `settings_prod_*.aspx` filename pattern is restricted locally to selected web roots and requires a nonempty suffix. The registry-value row supports manual investigation; the live Run-key check currently matches only the `WinComponent` value name directly.
+- **WithSecure:** `MyTaska` executing `C:\Windows\Temp\conhoz.exe`, `upsupx3.exe`, `WHDL_ps_wget` and selected reported payload infrastructure are added. Security task history correlates the first name and action; current task-name matches still need action and owner review. Shared wildcard-DNS hosts are matched narrowly and are not blanket block recommendations.
+- **Rapid7 and HoneyLabs:** three attack-source IPs, four exploit-client User-Agents and six sensor-observed source IPs were absent and are added as correlation-only. IPs can be reassigned or used for authorized testing. HoneyLabs interactions are honeypot observations, not proof of compromise on a production host; the sensor page is a rolling snapshot.
+- **Namespaces and review:** unqualified mutex names are searched only in the session running the collector; other sessions/namespaces may be missed. `TryOpenExisting` does not identify a process or prove compromise. The source does not specify the two Previdian names' namespaces.
+- **Source conflict:** Datadog's retrieved article says the December 10 Windows out-of-band update supersedes the December 8 .NET Framework update. Microsoft's own security guidance says the Windows IIS update for CVE-2026-105519 and the .NET Framework fix for CVE-2026-142748 address separate vulnerabilities and must both be installed where applicable. Follow the authoritative current Microsoft matrix and restart guidance; do not infer that the Windows-only update fixes both.
+- The 45 additions increase the register to **956 unique values**. Existing Microsoft Autohunt SHA-256/SHA-1 values, known Cobalt Strike infrastructure, Datadog hashes and known shared domains remain deduplicated. Alerts and local hunts are investigative leads, not production-tested rules.
 
 ## Corroboration and detection coverage 2026-12-24 (1.18.1)
 

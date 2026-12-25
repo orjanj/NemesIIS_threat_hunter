@@ -31,6 +31,8 @@ Default hunting window starts **2026-12-08 00:00:00 UTC**. Widen it according to
 
 Queries are deliberately not advertised as equivalent across products. The Elastic query remains a narrower IIS-log hunt and omits the PowerShell/KQL Unicode-delimiter-only branch; its Unicode quote/separator conjunction includes the expanded published separator set. No query establishes that a payload executed. Missing fields or truncated paths can hide activity.
 
+The Sentinel Windows-event query also correlates Security 4698/4702 task names `WinDefendUpdate` with the reported `C:\Windows\Temp\heal.bat` action and `MyTaska` with `C:\Windows\Temp\conhoz.exe`. Require task content ingestion, inspect legitimate deployment and do not treat a name match as proof. Previdian's worm was also attempted through PHP vulnerabilities; its artifacts alone do not identify the initial access vector.
+
 The Elastic query returns at most 1,000 rows. It includes U+FF02 in the supplied Unicode path correlations, but does not inspect arbitrary response headers. Increase its limit within cluster constraints or partition the time window and export all results. Configure equivalent result limits and pagination in other SIEMs; UI truncation is not evidence that no other matches exist.
 
 ## Import indicators once, retain metadata

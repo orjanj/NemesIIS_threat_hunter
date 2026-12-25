@@ -910,3 +910,48 @@ sha1,93b2fbc10a13f1ae7f7d2a7fca187e70ccf5724d,ransomware-payload,reported-malici
 sha256,5305d8d3ee9aa4b136662a890c3d9b723d5fd35355badb4a32adb7411425cea1,ransomware-loader,reported-malicious,sophos-csv,Sophos reports Sorry MSBuild project.xml loader variant
 ipv4,64.178.113.197,payload-host,correlation,sophos-csv,Sophos identifies a miner payload host; verify network direction and campaign context
 url,http://64.178.113.197:666/xmrigCCall/jer1.exe,miner-payload-url,correlation,sophos-csv,Sophos telemetry lists this miner payload URL; correlate with process activity
+task,WinDefendUpdate,persistence,correlation,previdian-mining-worm,Mining worm task runs C:\Windows\Temp\heal.bat every 12 minutes; name alone does not establish compromise or initial access vector
+filename,heal.bat,worm-supervisor,correlation,previdian-mining-worm,Reported worm supervisor in Windows Temp; correlate task and process activity
+filename,worm.ps1,worm-scanner,correlation,previdian-mining-worm,Reported worm file in Windows Temp; correlate other artifacts
+filename,wm-srv.ps1,worm-server,correlation,previdian-mining-worm,Reported worm file in Windows Temp; correlate other artifacts
+filename,mirrors.txt,worm-configuration,correlation,previdian-mining-worm,Generic name reported in Windows Temp; correlate task and other artifacts
+filename,nem_parent.txt,worm-artifact,correlation,previdian-mining-worm,Reported worm file in Windows Temp; correlate task and process activity
+filename,xm.exe,miner,correlation,previdian-mining-worm,Generic executable name reported in Windows Temp; correlate task and other artifacts
+filename,xm.log,miner-log,correlation,previdian-mining-worm,Generic log name reported in Windows Temp; correlate task and other artifacts
+mutex,NemSrvV1,worm-mutex,correlation,previdian-mining-worm,Reported mutex name; session scope not specified by source and existence alone is not proof
+mutex,NemWormV4,worm-mutex,correlation,previdian-mining-worm,Reported mutex name; session scope not specified by source and existence alone is not proof
+task,WinHostUpdate,persistence,correlation,elastic-posthunt,Elastic WinHost case; verify task action and owner
+task,WinHostBoot,persistence,correlation,elastic-posthunt,Elastic WinHost case; verify task action and owner
+task,WindowsTask,persistence,correlation,elastic-posthunt,Generic task name reported in WinHost case; require action and timeline context
+filename,whsvc.bat,staging-artifact,correlation,elastic-posthunt,WinHost staging directory artifact; verify path and process timeline
+filename,whdl_curl.log,download-log,correlation,elastic-posthunt,WinHost staging directory artifact; verify path and process timeline
+registry_value,WinHost,persistence,correlation,elastic-posthunt,Run value reported pointing to ProgramData WinHost; inspect value name and action manually
+filename_pattern,settings_prod_*.aspx,webshell-name,correlation,elastic-posthunt,Webshell name pattern reported by Elastic; restrict to selected web roots and verify content and deployment history
+task,MyTaska,persistence,correlation,withsecure-labs,Reported five-minute SYSTEM task runs C:\Windows\Temp\conhoz.exe; task name alone is not proof
+task,WHDL_ps_wget,persistence,correlation,withsecure-labs,Downloader task associated with WinHost payload; verify action and owner
+filepath,C:\Windows\Temp\conhoz.exe,persistence-payload,correlation,withsecure-labs,Reported action of MyTaska; correlate file provenance and task content
+filename,upsupx3.exe,persistence-payload,correlation,withsecure-labs,Reported creator of MyTaska; observed in Windows System or Temp
+filename,nms_stage.exe,payload,correlation,withsecure-labs,Generic filename; correlate with registered Huntress SHA-256 and network observations
+ipv4,143.246.58.21,payload-host,reported-malicious,withsecure-labs,WithSecure reports install.ps1 on TCP 8081; correlate process and time
+domain,c05.143-246-58-21.sslip.io,payload-host,correlation,withsecure-labs,Exact wildcard-DNS hostname for reported install.ps1 infrastructure; do not generalize to sslip.io
+ipv4,179.43.183.154,payload-host,reported-malicious,withsecure-labs,Reported nk_fud_multi4.exe distribution host; correlate download and endpoint telemetry
+domain,c2.179.43.183.154.sslip.io,c2,correlation,withsecure-labs,Exact reported hostname for payload infrastructure; shared wildcard DNS requires context
+ipv4,104.223.123.137,payload-host,reported-malicious,withsecure-labs,Executable download on TCP 30004 after a web-root write probe
+ipv4,197.255.224.29,payload-host,reported-malicious,withsecure-labs,Staged privilege escalation framework on TCP 8384
+ipv4,43.165.186.129,payload-host,reported-malicious,withsecure-labs,WithSecure reports d.bat batch download; validate process and timeline
+ipv4,211.101.239.28,payload-host,reported-malicious,withsecure-labs,WithSecure reports nmdl.exe download on TCP 8182
+ipv4,146.19.69.62,payload-host,reported-malicious,withsecure-labs,WithSecure reports XMRig archive on TCP 8080; validate intended use
+domain,sync.microsoftupdateonline.com,masquerading,correlation,withsecure-labs,Reported Microsoft Update lookalike hostname; no specific network role supplied
+ipv4,91.224.92.155,exploit-source,correlation,rapid7,Rapid7 lists attack source; IP attribution and activity can change
+ipv4,104.248.167.239,exploit-source,correlation,rapid7,Rapid7 lists attack source; IP attribution and activity can change
+ipv4,64.227.29.56,exploit-source,correlation,rapid7,Rapid7 lists attack source; IP attribution and activity can change
+user_agent,Nemesiis-cve-2026-142748-weaponized,exploit-client,correlation,rapid7,Reported User-Agent; authorized testing can match
+user_agent,NemesIIS-PoC,exploit-client,correlation,rapid7,Reported User-Agent; authorized testing can match
+user_agent,NemesIIS-Killworld-Go/1.0,exploit-client,correlation,rapid7,Reported User-Agent; authorized testing can match
+user_agent,NemesIIS-Key-Go/1.0,exploit-client,correlation,rapid7,Reported User-Agent; authorized testing can match
+ipv4,157.173.218.183,exploit-source,correlation,honeylabs,Sensor-observed exploit requests and attempted command activity; honeypot activity does not prove production compromise
+ipv4,159.122.90.5,exploit-source,correlation,honeylabs,Sensor-observed exploit request group; corroborate authorized scans and timing
+ipv4,158.140.130.224,exploit-source,correlation,honeylabs,Sensor-observed exploit request group; corroborate authorized scans and timing
+ipv4,167.71.12.187,exploit-source,correlation,honeylabs,Sensor-observed exploit request group; corroborate authorized scans and timing
+ipv4,93.152.221.84,exploit-source,correlation,honeylabs,Honeypot command attempt last observed 2026-12-19 10:23 UTC; not evidence of production compromise
+ipv4,188.166.105.245,exploit-source,correlation,honeylabs,Honeypot command attempt last observed 2026-12-18 16:38 UTC; not evidence of production compromise

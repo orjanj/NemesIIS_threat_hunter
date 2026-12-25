@@ -161,6 +161,9 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (@(Find-NemesTextIndicator 'mutex Global\WinSingle created' $iocs | Where-Object type -eq 'mutex').Count -eq 1) 'Huntress ransomware mutex'
     Assert-True (@(Find-NemesTextIndicator 'ba135902eab767b17147f7b6352febb81ea40b624b1e7d89d82a86cb29a89f25' $iocs | Where-Object type -eq 'sha256').Count -eq 1) 'SOCRadar First Seen SHA-256'
     Assert-True (@(Find-NemesTextIndicator 'https://ssl.aaaaaaaa.cyou/path' $iocs | Where-Object type -eq 'domain').value -contains 'ssl.aaaaaaaa.cyou') 'SOCRadar PDF domain'
+    Assert-True (@($iocs | Where-Object { $_.type -eq 'task' -and $_.value -eq 'WinDefendUpdate' -and $_.source_id -eq 'previdian-mining-worm' -and $_.confidence -eq 'correlation' }).Count -eq 1) 'Previdian worm task retains correlation provenance'
+    Assert-True (@($iocs | Where-Object { $_.type -eq 'mutex' -and $_.value -eq 'NemSrvV1' -and $_.confidence -eq 'correlation' }).Count -eq 1) 'Previdian unqualified mutex remains correlation only'
+    Assert-True (@(Find-NemesTextIndicator 'outbound to 143.246.58.21' $iocs | Where-Object { $_.type -eq 'ipv4' -and $_.source_id -eq 'withsecure-labs' }).Count -eq 1) 'WithSecure payload-host IP'
     Assert-True (@(Find-NemesTextIndicator 'EDR detection: W3Wp Cmd Dump Web Config' $iocs | Where-Object source_id -eq 'withsecure-labs').Count -eq 1) 'WithSecure vendor detection vocabulary'
     $infrastructureMatches = @(Find-NemesTextIndicator 'recorde.nameresolve.online 196.251.102.210' $iocs)
     Assert-True ($infrastructureMatches.value -contains 'recorde.nameresolve.online') 'SOCRadar PDF domain indicator'
@@ -200,6 +203,12 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Assert-True (Test-NemesTaskEvent 4702 '\UpdateIntegrity' '<Command>datacheck.js</Command>') 'Huntress UpdateIntegrity task update'
     Assert-True (-not (Test-NemesTaskEvent 4698 '\UpdateIntegrity' '<Command>other.js</Command>')) 'UpdateIntegrity task needs datacheck.js'
     Assert-True (-not (Test-NemesTaskEvent 4702 '\OtherTask' '<Command>datacheck.js</Command>')) 'datacheck.js needs UpdateIntegrity task'
+    Assert-True (Test-NemesReportedWormTask 4698 '\WinDefendUpdate' '<Command>C:\Windows\Temp\heal.bat</Command>') 'Previdian worm task and reported action'
+    Assert-True (Test-NemesReportedWormTask 4702 '\Microsoft\MyTaska' '<Command>C:\Windows\Temp\conhoz.exe</Command>') 'WithSecure MyTaska task and reported action'
+    Assert-True (-not (Test-NemesReportedWormTask 4698 '\WinDefendUpdate' '<Command>C:\Windows\Temp\other.bat</Command>')) 'Worm task requires matching action'
+    Assert-True (-not (Test-NemesReportedWormTask 4698 '\MyTaskaExtra' '<Command>C:\Windows\Temp\conhoz.exe</Command>')) 'Similar task name is not the reported task'
+    Assert-True (-not (Test-NemesReportedWormTask 4698 '\MyTaska' '<Command>C:\Windows\Temp\conhoz.exe.old</Command>')) 'Similar action filename is not the reported payload'
+    Assert-True (-not (Test-NemesReportedWormTask 4699 '\MyTaska' '<Command>C:\Windows\Temp\conhoz.exe</Command>')) 'Deletion events do not satisfy task creation/update correlation'
     Assert-True (Test-NemesAccountEvent 4720 'nmsadm' '') 'Reported local account creation'
     Assert-True (Test-NemesAccountEvent 4732 '' 'CN=nmsadm,CN=Users,DC=example,DC=com') 'Reported account added to local group'
     Assert-True (-not (Test-NemesAccountEvent 4720 'nmsadm2' '')) 'Similar account name is not the reported account'
@@ -548,6 +557,13 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
         Assert-True (@(Get-NemesFileRule (Get-Item $webshellPath) $false $since $iocs |
             Where-Object Rule -eq 'FILE-SENTINELONE-WEBSHELL-PATTERN').Count -eq 0) "Named webshell pattern outside web root is ignored: $webshellName"
     }
+    $elasticWebshell = Join-Path $fieldEffectRoot 'settings_prod_demo.aspx'
+    '' | Set-Content $elasticWebshell
+    Assert-True (@(Get-NemesFileRule (Get-Item $elasticWebshell) $true $since $iocs | Where-Object Indicator -eq 'settings_prod_*.aspx').Count -eq 1) 'Elastic webshell filename within selected web root'
+    Assert-True (@(Get-NemesFileRule (Get-Item $elasticWebshell) $false $since $iocs | Where-Object Indicator -eq 'settings_prod_*.aspx').Count -eq 0) 'Elastic webshell filename does not match outside a selected web root'
+    $elasticEmptySuffix = Join-Path $fieldEffectRoot 'settings_prod_.aspx'
+    '' | Set-Content $elasticEmptySuffix
+    Assert-True (@(Get-NemesFileRule (Get-Item $elasticEmptySuffix) $true $since $iocs | Where-Object Indicator -eq 'settings_prod_*.aspx').Count -eq 0) 'Elastic webshell filename requires nonempty suffix'
     $startupCache = Join-Path $aspTemp 'preStartInitList.web'
     'Synthetic startup registration' | Set-Content $startupCache
     Assert-True (@(Get-NemesFileRule (Get-Item $startupCache) $false $since $iocs).Rule -contains 'FILE-ASPNET-STARTUP-REGISTRATION') 'Unit 42 startup registration in ASP.NET cache'

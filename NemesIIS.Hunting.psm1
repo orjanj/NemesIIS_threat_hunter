@@ -241,6 +241,15 @@ function Test-NemesTaskEvent {
         $TaskContent -match '(?i)datacheck\.js'
 }
 
+function Test-NemesReportedWormTask {
+    param([int]$EventId, [AllowEmptyString()][string]$TaskName, [AllowEmptyString()][string]$TaskContent)
+    if ($EventId -notin @(4698, 4702)) { return $false }
+    return ($TaskName -match '(?i)(^|[\\/])WinDefendUpdate$' -and
+            $TaskContent -match '(?i)C:\\Windows\\Temp\\heal\.bat(?![a-z0-9_.-])') -or
+        ($TaskName -match '(?i)(^|[\\/])MyTaska$' -and
+            $TaskContent -match '(?i)C:\\Windows\\Temp\\conhoz\.exe(?![a-z0-9_.-])')
+}
+
 function Test-NemesAutohuntTaskName {
     param([AllowEmptyString()][string]$TaskName)
     $name = $TaskName -replace '^.*[\\/]', ''
@@ -769,6 +778,10 @@ function Get-NemesFileRule {
             $matched = $matched -and $File.Name -match '(?i)^nemesis_part_[0-9]+\.txt$' -and
                 $File.FullName -match '(?i)[\\/]Temp[\\/]'
         }
+        if ($ioc.type -eq 'filename_pattern' -and $ioc.source_id -eq 'elastic-posthunt' -and
+            $ioc.value -eq 'settings_prod_*.aspx') {
+            $matched = $matched -and $WebRoot -and $File.Name -match '(?i)^settings_prod_.+\.aspx$'
+        }
         if ($ioc.type -eq 'directory_pattern') {
             $directory = Split-Path -Parent $File.FullName
             $matched = $directory -like $ioc.value -or $directory -like "$($ioc.value)\*"
@@ -932,7 +945,7 @@ function ConvertTo-NemesCsvSafeRecord {
 Export-ModuleMember -Function Import-NemesIndicators, ConvertFrom-NemesUrlEncoding, Find-NemesTextIndicator,
     Test-NemesIpv4InCidr,
     Test-NemesRequest, Test-NemesVtiWebshellPath, Test-NemesFieldEffectWebshellPath, Test-NemesSentinelOneWebshellName, Test-NemesWebshellFilename,
-    Test-NemesTaskEvent, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesDeviceHealthTask, Test-NemesTemporaryArtifact, Test-NemesExfilStagingFile, Test-NemesReportedWebRootWrite, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
+    Test-NemesTaskEvent, Test-NemesReportedWormTask, Test-NemesAutohuntTaskName, Test-NemesReportedTaskName, Test-NemesEdgeUpdateTask, Test-NemesDeviceHealthTask, Test-NemesTemporaryArtifact, Test-NemesExfilStagingFile, Test-NemesReportedWebRootWrite, Test-NemesAccountEvent, Test-NemesFileContentMarker, Test-NemesProcess, Test-NemesDefenderDetection, Test-NemesDefenderExclusionChange,
     ConvertFrom-NemesEventXml, Read-NemesW3CLog, Get-NemesFileRule,
     ConvertTo-NemesCsvSafeValue, ConvertTo-NemesCsvSafeRecord, Test-NemesCompiledRecord, Test-NemesImageLoad,
     Get-NemesWebConfigPageExtension, Test-NemesExplicitMachineKey, Get-NemesPathKey, Get-NemesFormsAuthExposure

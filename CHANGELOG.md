@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20 - 2026-12-25
+
+- Audited HTTP HEAD reachability of all 96 registered source URLs and re-read selected primary source content. HEAD success is not a content review; blocked, rate-limited, timed-out, PDF and dynamic pages remain coverage gaps.
+- Added 45 deduplicated values: Previdian's mining-worm task, files and mutex names; Elastic WinHost artifacts and a web-root-scoped filename pattern; WithSecure task/payload and network leads; Rapid7 exploit-source IPs and User-Agents; and six HoneyLabs honeypot-source IPs. The register now contains 956 unique values.
+- Added Security 4698/4702 correlations requiring `WinDefendUpdate` plus the reported `heal.bat` action or `MyTaska` plus `conhoz.exe`; task names alone are lower-confidence. Names, fingerprints and source IPs require local context; probes do not prove compromise.
+- Unqualified mutex names are checked only in the collector's Windows session, with coverage gaps explicitly reported; correlation-only mutexes are warnings, not high-severity proof.
+- Added synthetic positive/negative task and file-pattern regression cases; Windows and SIEM deployments remain unverified in this environment.
+
 ## 1.19.1 - 2026-12-24
 
 - Added direct IIS-worker process hunting for `NEMESIIS-END`, `NemesIISEND-`, `NEMESIIS-EOF-`, `ENDNMSS` and `__EXIT__`; generic markers are not treated as standalone compromise evidence.

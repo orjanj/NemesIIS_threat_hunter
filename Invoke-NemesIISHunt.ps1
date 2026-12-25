@@ -401,6 +401,10 @@ function Read-EventSource {
                     if ($event.Id -in @(4698, 4702) -and (Test-NemesTaskEvent $event.Id ([string]$data['TaskName']) $taskContent)) {
                         Add-Finding 'TASK-UPDATEINTEGRITY-DATACHECK' $location "TaskName=$($data['TaskName']) TaskContent references datacheck.js; possible Pikabot activity is unconfirmed" -TimeUtc $time -SourceId 'huntress'
                     }
+                    if (Test-NemesReportedWormTask $event.Id ([string]$data['TaskName']) $taskContent) {
+                        $wormSource = if ([string]$data['TaskName'] -match '(?i)(^|[\\/])WinDefendUpdate$') { 'previdian-mining-worm' } else { 'withsecure-labs' }
+                        Add-Finding 'TASK-REPORTED-WORM-ACTION' $location "TaskName=$($data['TaskName']); task action references reported Windows Temp artifact; validate task owner and authorized activity" -TimeUtc $time -SourceId $wormSource
+                    }
                     if ($event.Id -in @(4698, 4702) -and (Test-NemesAutohuntTaskName ([string]$data['TaskName']))) {
                         Add-Finding 'TASK-AUTOHUNT-WINDEFUPD' $location "TaskName=$($data['TaskName']); verify SYSTEM context and task action" -TimeUtc $time -SourceId 'microsoft-security-research'
                     }
@@ -781,10 +785,14 @@ Invoke-Section 'Scheduled tasks' {
 Invoke-Section 'Reported Windows mutexes' {
     foreach ($ioc in @($indicators | Where-Object type -eq 'mutex')) {
         $script:sectionCount++
+        if ($ioc.value -notmatch '^(?i)Global\\') {
+            Add-Gap $ioc.value 'Unqualified mutex name is checked only in the collector session; objects in other sessions or namespaces may be missed.'
+        }
         $mutex = $null
         try {
             if ([System.Threading.Mutex]::TryOpenExisting($ioc.value, [ref]$mutex)) {
-                Add-Finding 'MUTEX-REPORTED-NAME' $ioc.value 'Named mutex exists; active process identity and timing were not collected.' -Severity 'High' -Indicator $ioc.value -SourceId $ioc.source_id
+                $severity = if ($ioc.confidence -eq 'reported-malicious') { 'High' } else { 'Warning' }
+                Add-Finding 'MUTEX-REPORTED-NAME' $ioc.value 'Named mutex exists; active process identity and timing were not collected.' -Severity $severity -Indicator $ioc.value -SourceId $ioc.source_id
             }
         }
         catch { Add-Gap $ioc.value $_.Exception.Message }
@@ -858,7 +866,7 @@ Invoke-Section 'Defender exclusions' {
 }
 
 $summary = [ordered]@{
-    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.18.1'; Computer = $env:COMPUTERNAME
+    Tool = 'NemesIIS Threat Hunt Helper'; Version = '1.20'; Computer = $env:COMPUTERNAME
     IndicatorRegisterSha256 = (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'indicators\iocs.csv') -Algorithm SHA256).Hash
     StartedUtc = $started.ToString('o'); FinishedUtc = [datetime]::UtcNow.ToString('o')
     SinceUtc = $Since.ToString('o'); UntilUtc = $Until.ToString('o')
