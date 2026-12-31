@@ -332,7 +332,14 @@ function Read-EventSource {
                 elseif ($event.Id -eq 4663) {
                     if ($data['ProcessName'] -match '(?i)\\w3wp\.exe$' -and
                         $data['ObjectName'] -match '(?i)\\winsxs\\.*\\default\.aspx$') {
-                        Add-Finding 'IIS-WINSXS-ACCESS' $location "Process=$($data['ProcessName']) Object=$($data['ObjectName']) AccessMask=$($data['AccessMask'])" -TimeUtc $time -SourceId 'field-effect'
+                        $evidence = "Process=$($data['ProcessName']) Object=$($data['ObjectName']) AccessList=$($data['AccessList']) AccessMask=$($data['AccessMask'])"
+                        if ($data['ObjectName'] -match '(?i)aspnet_webadmin' -and
+                            $data['AccessList'] -match '%%4416(?!\d)') {
+                            Add-Finding 'IIS-WINSXS-WEBADMIN-READ' $location "$evidence; access alone does not establish exploitation" -Severity 'High' -TimeUtc $time -SourceId 'huntress-sigma'
+                        }
+                        else {
+                            Add-Finding 'IIS-WINSXS-ACCESS' $location $evidence -TimeUtc $time -SourceId 'field-effect'
+                        }
                     }
                 }
                 elseif ($event.Id -eq 1001 -and $LogName -eq 'System') {

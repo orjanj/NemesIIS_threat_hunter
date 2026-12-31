@@ -14,6 +14,7 @@ WindowsEvent
     Parent = iff(EventID == 4688, tostring(EventData.ParentProcessName), tostring(EventData.ParentImage)),
     CommandLine = tostring(EventData.CommandLine),
     ObjectName = tostring(EventData.ObjectName),
+    AccessList = tostring(EventData.AccessList),
     AccessMask = tostring(EventData.AccessMask),
     TaskName = tostring(EventData.TaskName),
     TaskContent = iff(EventID == 4702, tostring(EventData.TaskContentNew), tostring(EventData.TaskContent)),
@@ -148,6 +149,13 @@ WindowsEvent
     isnotempty(ThreatName), "NemesIIS CVE-2026-142748",
     "")
 | extend HuntContext = case(
+    Provider == "Microsoft-Windows-Security-Auditing" and EventID == 4663
+        and Image endswith @"\w3wp.exe" and ObjectName contains @"\WinSxS\"
+        and ObjectName contains "aspnet_webadmin" and ObjectName endswith @"\default.aspx"
+        and AccessList matches regex @"%%4416([^0-9]|$)",
+        "Huntress carrier ReadData lead; legitimate administration can match; access alone does not prove exploitation",
+    Provider == "Microsoft-Windows-Security-Auditing" and EventID == 4663,
+        "Broad WinSxS access pivot; ReadData and aspnet_webadmin are not necessarily present",
     Provider == "Microsoft-Windows-Security-Auditing" and EventID in (4698, 4702)
         and TaskName matches regex @"(?i)(^|[\\/])(WinDefendUpdate|MyTaska)$",
         "Reported worm task/action pair; verify path and owner, and correlate with process/network telemetry",
@@ -167,6 +175,6 @@ WindowsEvent
         "Field Effect KH-END command completion marker under IIS-to-cmd lineage; correlate redirected TEMP output",
     "")
 | project TimeGenerated, Computer, Provider, EventID, Image, Parent, CommandLine,
-    ObjectName, AccessMask, TaskName, TargetUserName, MemberName, ThreatName, ThreatId, NewValue, Vulnerability, HuntContext,
+    ObjectName, AccessList, AccessMask, TaskName, TargetUserName, MemberName, ThreatName, ThreatId, NewValue, Vulnerability, HuntContext,
     TargetFilename = tostring(EventData.TargetFilename), ImageLoaded = tostring(EventData.ImageLoaded)
 | order by TimeGenerated asc

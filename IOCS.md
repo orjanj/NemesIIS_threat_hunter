@@ -1,6 +1,6 @@
 # NemesIIS indicator reference
 
-Selected source content reviewed **2026-12-25**; all registered source URLs received an HTTP HEAD reachability check. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
+Selected source content reviewed **2026-12-31**; the earlier 2026-12-25 audit included HTTP HEAD reachability checks. Scope: **CVE-2026-142748**, classic ASP.NET on .NET Framework under IIS. This is a curated hunting dataset, not an exhaustive feed, attribution statement or permanent blocklist.
 
 ## Machine-readable register
 
@@ -25,6 +25,14 @@ Categories:
 - **legitimate-binary**: a legitimate signed binary used in a reported attack chain. Do not equate its hash with malware.
 
 The register stores one row per type/value, selecting a specific source rather than copying all corroborating reports. It does not assert first/last observation times or that all rows remain active.
+
+## Source and detection update 2026-12-31 (1.21)
+
+- Re-read the current [Huntress IOC feed](https://raw.githubusercontent.com/huntresslabs/threat-intel/main/2026/2026-12/20261210_IoC_NemesIIS.csv), selected Rapid7 and Elastic post-exploitation reporting, and the two supplied rule packages. Seven previously unregistered exact Huntress-feed URLs were added: one `netsrv.exe` miner URL, four `nms_stage.exe` C2 endpoints, and two specific R2 bucket URLs. The corresponding hosts and relevant hashes were already registered. The R2 URLs are correlation-only; do not block the shared provider. The security-research domain and potentially victim-specific paths were excluded. The register now contains **963 unique values**. These are new to this register, not necessarily newly published or still active.
+- Security event 4663: the local `IIS-WINSXS-WEBADMIN-READ` finding requires `w3wp.exe`, a WinSxS path containing `aspnet_webadmin` and ending in `default.aspx`, and `AccessList` containing `%%4416` (ReadData), including combined rights. The older broader `IIS-WINSXS-ACCESS` warning remains for matching WinSxS paths without all those conditions. Sentinel retains the broad pivot and labels the narrower read in `HuntContext`. The local High severity is a triage priority, not an execution verdict; the published Sigma carrier rule itself is **medium**, experimental.
+- Coverage requires success auditing under **Object Access > Audit File System** and a success ReadData SACL on the relevant WinSxS carrier files before activity. Forward raw `AccessList` values; localized/rendered or omitted fields can prevent a match. Legitimate use or testing of the legacy ASP.NET Web Administration Tool can match. Event 4663 alone does not establish successful compilation, execution or compromise; absence of a match does not establish safety.
+- The [Huntress-authored Sigma package](https://gist.github.com/4ndr3w6/f145c029cba3dadc64c6caeb9c4357f1) also includes code-generation write and ordered 10-second logon-context correlation rules. Its write rule additionally needs WriteData/AppendData success SACLs on the ASP.NET code-generation roots. The [Huntress-authored YARA package](https://gist.github.com/4ndr3w6/d9fbb54f63a38c32ba7817ac47c531b8) covers generated VB source and a PoC-specific compiled .NET assembly. These are external detection controls, not indicators; neither package was run or independently validated here, and the local collector does not execute them. They can support investigation without suspicious child processes, but transient or deleted artifacts and custom compilation roots limit coverage.
+- Direct retrieval of the supplied Huntress article returned HTTP 403, so the supplied claim that it links and validates these rules was not independently verified. The accessible packages identify their author as Huntress Labs. The separate Elastic `.compiled` hunt is not an implementation of the Huntress YARA package. Only selected registered sources were reread; source reachability was not comprehensively rechecked.
 
 ## Source audit and IoC refresh 2026-12-25 (1.20)
 

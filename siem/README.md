@@ -33,6 +33,10 @@ Queries are deliberately not advertised as equivalent across products. The Elast
 
 The Sentinel Windows-event query also correlates Security 4698/4702 task names `WinDefendUpdate` with the reported `C:\Windows\Temp\heal.bat` action and `MyTaska` with `C:\Windows\Temp\conhoz.exe`. Require task content ingestion, inspect legitimate deployment and do not treat a name match as proof. Previdian's worm was also attempted through PHP vulnerabilities; its artifacts alone do not identify the initial access vector.
 
+For Security 4663 the query preserves the broad WinSxS `default.aspx` access lead, and labels the narrower `aspnet_webadmin` + raw `AccessList` `%%4416` ReadData match in `HuntContext`. It does not compare the mask to exactly `0x1`, so combined rights can match. Both require prior success Audit File System and appropriate SACLs; the narrower lead specifically requires a ReadData success SACL on the relevant files. Validate the ingested field format: a translated or missing `AccessList` will not match the narrow lead. Authorized legacy administrative testing can match; access alone does not prove execution.
+
+External Huntress-authored [experimental Sigma rules](https://gist.github.com/4ndr3w6/f145c029cba3dadc64c6caeb9c4357f1) include carrier read, code-generation write and ordered correlation. The write rule also requires WriteData/AppendData success SACLs on code-generation roots. [YARA rules](https://gist.github.com/4ndr3w6/d9fbb54f63a38c32ba7817ac47c531b8) cover generated VB source and a PoC-specific compiled assembly, potentially without child-process evidence. Neither package is executed by this project or independently tested here; validate before use. Their carrier rule is medium severity, whereas the local collector's High severity is a triage choice. The Huntress article itself returned HTTP 403.
+
 The Elastic query returns at most 1,000 rows. It includes U+FF02 in the supplied Unicode path correlations, but does not inspect arbitrary response headers. Increase its limit within cluster constraints or partition the time window and export all results. Configure equivalent result limits and pagination in other SIEMs; UI truncation is not evidence that no other matches exist.
 
 ## Import indicators once, retain metadata
@@ -91,7 +95,7 @@ For `nemesis-relay.infraestrutura-dab.workers.dev`, compare the complete DNS que
 2. Correlate by server and time with worker-process execution. Use process GUIDs/unique IDs and creation timestamps, not PID alone. Follow **descendants**, not only the direct-parent query.
 3. Investigate `vbc.exe` or `csc.exe` as compiler leads, not standalone exploit verdicts. Normal compilation can match; prioritize same-worker temporal correlation and unexpected ancestry.
 4. Hunt for key and database-secret searches, `AutoGenKeys`, credential/metadata access, temp payloads, changed web files, new tasks/Run values and unusual outbound traffic. The Chisel rule is an inferred behavior pivot and needs local validation.
-5. Examine 4663 file-access events only if the required auditing/SACL existed. Examine its access mask; an event is not proof of successful compilation or execution.
+5. Examine 4663 file-access events only if the required auditing/SACL existed. Inspect `AccessList` for `%%4416` and retain `AccessMask` for context; an event is not proof of successful compilation or execution.
 6. Account for wholly in-process exploitation and missing command-line/script-block logging. Also examine EDR memory/module telemetry and application-specific evidence.
 
 Correlate with authorized vulnerability testing and legitimate deployments. Signed Zoom executables, dual-use tools, mining pools, scanners and filenames must not be automatically labeled malware. Use the register's confidence/context in alert routing and triage.

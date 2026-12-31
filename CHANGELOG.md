@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21 - 2026-12-31
+
+- Added seven deduplicated exact URLs from the current Huntress IOC feed; existing related IPs and hashes remain unchanged. The register contains 963 values. Shared infrastructure and source-specific URLs require context.
+- Added a local high-priority Security 4663 `w3wp.exe` / WinSxS / `aspnet_webadmin` / `default.aspx` ReadData finding using `AccessList` rather than an exact access mask; the broader pre-existing access warning is retained. Sentinel labels the narrower lead while keeping its broad query.
+- Registered Huntress-authored experimental Sigma and YARA packages as external controls and documented their SACL requirements and limitations. The Sigma carrier-read rule is medium severity; the local High rating is a triage choice. The article returned HTTP 403 and its reported validation/linkage was not independently checked. The packages and SIEM query were not run against production telemetry.
+- Added synthetic positive and negative 4663 cases, including combined rights and missing access data. Access alone does not prove execution.
+
 ## 1.20 - 2026-12-25
 
 - Audited HTTP HEAD reachability of all 96 registered source URLs and re-read selected primary source content. HEAD success is not a content review; blocked, rate-limited, timed-out, PDF and dynamic pages remain coverage gaps.

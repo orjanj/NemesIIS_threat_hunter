@@ -746,7 +746,7 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     function Add-Finding {
         param([string]$Rule, [string]$Location, [string]$Evidence, [string]$Severity = 'Warning',
             [string]$TimeUtc = '', [string]$Indicator = '', [string]$SourceId = '')
-        $script:collectorFindings.Add([pscustomobject]@{ Rule = $Rule; Location = $Location; Evidence = $Evidence; TimeUtc = $TimeUtc })
+        $script:collectorFindings.Add([pscustomobject]@{ Rule = $Rule; Location = $Location; Evidence = $Evidence; TimeUtc = $TimeUtc; Severity = $Severity; SourceId = $SourceId })
     }
     function Find-TextIoc {
         param([string]$Text, [string]$Location, [string]$TimeUtc = '')
@@ -800,6 +800,23 @@ filename_pattern,DeviceHealth_marker_?.txt,marker,correlation,test,Unsupported w
     Read-EventSource 'Synthetic-Security' @(4688, 4663)
     Assert-True ($script:collectorFindings.Rule -notcontains 'IIS-WINSXS-ACCESS') 'Event cap omits older matching event'
     Assert-True (@($script:gaps | Where-Object Message -like '*older matching events omitted*').Count -eq 1) 'Event cap explicitly reported'
+    $readXml = '<Event><EventData><Data Name="ProcessName">C:\Windows\System32\inetsrv\w3wp.exe</Data><Data Name="ObjectName">C:\Windows\WinSxS\amd64_aspnet_webadmin_component\default.aspx</Data><Data Name="AccessList">%%4416 %%4417</Data><Data Name="AccessMask">0x3</Data></EventData></Event>'
+    $script:eventFixtures = @(
+        [pscustomobject]@{ Id = 4663; RecordId = 21; TimeCreated = $since.AddHours(1); RawXml = $readXml }
+        [pscustomobject]@{ Id = 4663; RecordId = 22; TimeCreated = $since.AddHours(1); RawXml = $readXml.Replace('%%4416 %%4417', '%%4417') }
+        [pscustomobject]@{ Id = 4663; RecordId = 23; TimeCreated = $since.AddHours(1); RawXml = $readXml.Replace('%%4416 %%4417', '%%44160') }
+        [pscustomobject]@{ Id = 4663; RecordId = 24; TimeCreated = $since.AddHours(1); RawXml = $readXml.Replace('amd64_aspnet_webadmin_component', 'other_component') }
+        [pscustomobject]@{ Id = 4663; RecordId = 25; TimeCreated = $since.AddHours(1); RawXml = $readXml.Replace('w3wp.exe', 'other.exe') }
+        [pscustomobject]@{ Id = 4663; RecordId = 26; TimeCreated = $since.AddHours(1); RawXml = $readXml.Replace('default.aspx', 'other.aspx') }
+        [pscustomobject]@{ Id = 4663; RecordId = 27; TimeCreated = $since.AddHours(1); RawXml = $readXml.Replace('<Data Name="AccessList">%%4416 %%4417</Data>', '') }
+    )
+    foreach ($event in $script:eventFixtures) { $event | Add-Member -MemberType ScriptMethod -Name ToXml -Value { $this.RawXml } }
+    $MaxEventsPerLog = 10; $script:sectionCount = 0; $script:gaps.Clear(); $script:collectorFindings.Clear()
+    Read-EventSource 'Synthetic-Security' @(4663)
+    $reads = @($script:collectorFindings | Where-Object Rule -eq 'IIS-WINSXS-WEBADMIN-READ')
+    Assert-True ($reads.Count -eq 1 -and $reads[0].Location -eq 'Synthetic-Security/21') 'ReadData match accepts combined access rights only with the carrier and IIS worker'
+    Assert-True ($reads[0].Severity -eq 'High' -and $reads[0].SourceId -eq 'huntress-sigma' -and $reads[0].Evidence -like '*AccessMask=0x3*') 'Carrier finding preserves severity provenance and combined mask'
+    Assert-True (@($script:collectorFindings | Where-Object Rule -eq 'IIS-WINSXS-ACCESS').Count -eq 4) 'Broad pivot retains non-ReadData and missing-field events without promoting them'
     $aspnetEvent = [pscustomobject]@{
         Id = 1309; RecordId = 77; TimeCreated = $since.AddHours(3)
         RawXml = '<Event><EventData><Data>3005</Data><Data>An unhandled exception has occurred.</Data><Data>/(X(A))/:%E2%80%9D,1)%E2%80%A8Shared%20Sub%20New/.../Windows/WinSxS/c/default.aspx</Data><Data>Cannot use a leading .. to exit above the top directory.</Data></EventData></Event>'
