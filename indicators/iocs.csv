@@ -1,4 +1,11 @@
 type,value,role,confidence,source_id,context
+url,http://134.255.225.217:8082/get/uicaNWXeUJ/netsrv.exe,payload-url,reported-malicious,huntress-csv,Reported miner download; corresponding SHA-256 already registered
+url,http://193.239.166.54:81/ip,c2-url,reported-malicious,huntress-csv,Reported nms_stage.exe C2 endpoint; correlate host and timeline
+url,http://193.239.166.54:81/report,c2-url,reported-malicious,huntress-csv,Reported nms_stage.exe C2 endpoint; correlate host and timeline
+url,http://193.239.166.54:81/report.php,c2-url,reported-malicious,huntress-csv,Reported nms_stage.exe C2 endpoint; correlate host and timeline
+url,http://193.239.166.54:81/upsupx3.txt,c2-url,reported-malicious,huntress-csv,Reported nms_stage.exe C2 endpoint; correlate host and timeline
+url,https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/agent-windows.exe,payload-url,correlation,huntress-csv,Feed-reported exact bucket URL; shared hosting requires incident context
+url,https://pub-9156483da38d45109355f96a7ae12cc1.r2.dev/agent-windows-stable,payload-url,correlation,huntress-csv,Feed-reported exact bucket URL; shared hosting requires incident context
 ipv4,38.107.226.234,exploit-source,correlation,rapid7,Reported source address
 ipv4,23.166.88.228,exploit-source,correlation,rapid7,Reported source address
 ipv4,68.168.29.23,exploit-source,correlation,rapid7,Reported source address
